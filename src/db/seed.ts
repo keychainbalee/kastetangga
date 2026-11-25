@@ -355,7 +355,13 @@ async function main() {
 
       const monthlyDeductionMap = new Map<
         string,
-        { jumlahBulan: number; totalRukem: number; totalRw: number; latestTanggal: string }
+        {
+          kkIds: Set<number>;
+          jumlahBulan: number;
+          totalRukem: number;
+          totalRw: number;
+          latestTanggal: string;
+        }
       >();
 
       let totalBulanIuranSeeded = 0;
@@ -393,11 +399,13 @@ async function main() {
 
         const txYm = spec.tanggal.slice(0, 7);
         const acc = monthlyDeductionMap.get(txYm) ?? {
+          kkIds: new Set<number>(),
           jumlahBulan: 0,
           totalRukem: 0,
           totalRw: 0,
           latestTanggal: spec.tanggal,
         };
+        acc.kkIds.add(kk.id);
         acc.jumlahBulan += jumlahBulan;
         acc.totalRukem += jumlahBulan * DEFAULT_ALOKASI_RUKEM;
         acc.totalRw += jumlahBulan * DEFAULT_ALOKASI_RW;
@@ -407,17 +415,18 @@ async function main() {
         monthlyDeductionMap.set(txYm, acc);
       }
 
-      // 5c. Insert 2 baris potongan otomatis bulanan (Alokasi Rukem & Alokasi RW) per bulan uang diterima
+      // 5c. Insert 2 baris setoran wajib bulanan otomatis (Alokasi Rukem & Alokasi RW)
       const sortedYms = Array.from(monthlyDeductionMap.keys()).sort();
       for (const ym of sortedYms) {
         const acc = monthlyDeductionMap.get(ym)!;
         const labelBulan = formatBulanLengkap(ym);
+        const ringkasanBayar = `${acc.kkIds.size} KK • ${acc.jumlahBulan}× iuran`;
         await db.insert(transaksiKas).values([
           {
             tanggal: acc.latestTanggal,
             tipe: "keluar",
             kategori: "Alokasi Rukem",
-            uraian: `Potongan Otomatis Rukem — ${labelBulan} (${acc.jumlahBulan} bln iuran)`,
+            uraian: `Setoran Wajib Rukem — ${labelBulan} (${ringkasanBayar})`,
             nominal: acc.totalRukem,
             kepalaKeluargaId: null,
             autoKey: `auto:rukem:${ym}`,
@@ -426,7 +435,7 @@ async function main() {
             tanggal: acc.latestTanggal,
             tipe: "keluar",
             kategori: "Alokasi RW",
-            uraian: `Potongan Otomatis Kas RW — ${labelBulan} (${acc.jumlahBulan} bln iuran)`,
+            uraian: `Setoran Wajib Kas RW — ${labelBulan} (${ringkasanBayar})`,
             nominal: acc.totalRw,
             kepalaKeluargaId: null,
             autoKey: `auto:rw:${ym}`,

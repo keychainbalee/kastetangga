@@ -1,21 +1,18 @@
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   kepalaKeluarga,
   pembayaranIuran,
   pengaturanIuran,
-  setoranWajib,
   transaksiKas,
 } from "@/db/schema";
 import KasTransparansiClient from "@/components/KasTransparansiClient";
 import SystemDateTimeBadge from "@/components/SystemDateTimeBadge";
 import type {
-  KasBlokRekap,
-  KasIuranKeluargaItem,
-  KasIuranSummary,
-  KasSetoranBulananItem,
+  KasIuranSkemaInfo,
+  KasTunggakanKkItem,
 } from "@/components/kas/types";
 import {
   DEFAULT_ALOKASI_RT,
@@ -24,7 +21,6 @@ import {
   DEFAULT_MULAI_BULAN,
   DEFAULT_TARIF_IURAN,
   getCurrentYearMonth,
-  hitungRekapSetoranWajibBulanan,
   hitungStatusIuranKeluarga,
   type PengaturanAlokasiIuran,
 } from "@/lib/iuran";
@@ -36,80 +32,53 @@ const getCachedKasPageData = unstable_cache(
   async () => {
     await ensureAlokasiColumns();
 
-    const [
-      transaksiRows,
-      keluargaRows,
-      pembayaranRows,
-      setoranRows,
-      pengaturanRows,
-    ] = await db.batch([
-      db
-        .select({
-          id: transaksiKas.id,
-          tanggal: transaksiKas.tanggal,
-          tipe: transaksiKas.tipe,
-          kategori: transaksiKas.kategori,
-          uraian: transaksiKas.uraian,
-          nominal: transaksiKas.nominal,
-          autoKey: transaksiKas.autoKey,
-          namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
-          namaRumah: kepalaKeluarga.namaRumah,
-          blok: kepalaKeluarga.blok,
-        })
-        .from(transaksiKas)
-        .leftJoin(
-          kepalaKeluarga,
-          eq(transaksiKas.kepalaKeluargaId, kepalaKeluarga.id)
-        )
-        .orderBy(asc(transaksiKas.tanggal), asc(transaksiKas.id)),
-      db
-        .select({
-          id: kepalaKeluarga.id,
-          namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
-          namaRumah: kepalaKeluarga.namaRumah,
-          blok: kepalaKeluarga.blok,
-          mulaiIuranBulan: kepalaKeluarga.mulaiIuranBulan,
-        })
-        .from(kepalaKeluarga)
-        .orderBy(
-          asc(kepalaKeluarga.blok),
-          asc(kepalaKeluarga.namaRumah),
-          asc(kepalaKeluarga.namaKepalaKeluarga)
-        ),
-      db
-        .select({
-          transaksiId: pembayaranIuran.transaksiId,
-          kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
-          bulan: pembayaranIuran.bulan,
-          nominalRt: pembayaranIuran.nominalRt,
-          nominalRukem: pembayaranIuran.nominalRukem,
-          nominalRw: pembayaranIuran.nominalRw,
-        })
-        .from(pembayaranIuran)
-        .orderBy(asc(pembayaranIuran.bulan)),
-      db
-        .select({
-          id: setoranWajib.id,
-          bulan: setoranWajib.bulan,
-          tujuan: setoranWajib.tujuan,
-          nominalDisetor: setoranWajib.nominalDisetor,
-          tanggalSetor: setoranWajib.tanggalSetor,
-          penerima: setoranWajib.penerima,
-          catatan: setoranWajib.catatan,
-        })
-        .from(setoranWajib)
-        .orderBy(desc(setoranWajib.bulan)),
-      db
-        .select({
-          nominalPerBulan: pengaturanIuran.nominalPerBulan,
-          alokasiRt: pengaturanIuran.alokasiRt,
-          alokasiRukem: pengaturanIuran.alokasiRukem,
-          alokasiRw: pengaturanIuran.alokasiRw,
-          mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
-        })
-        .from(pengaturanIuran)
-        .limit(1),
-    ]);
+    const [transaksiRows, keluargaRows, pembayaranRows, pengaturanRows] =
+      await db.batch([
+        db
+          .select({
+            id: transaksiKas.id,
+            tanggal: transaksiKas.tanggal,
+            tipe: transaksiKas.tipe,
+            kategori: transaksiKas.kategori,
+            uraian: transaksiKas.uraian,
+            nominal: transaksiKas.nominal,
+            autoKey: transaksiKas.autoKey,
+            namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
+            namaRumah: kepalaKeluarga.namaRumah,
+            blok: kepalaKeluarga.blok,
+          })
+          .from(transaksiKas)
+          .leftJoin(
+            kepalaKeluarga,
+            eq(transaksiKas.kepalaKeluargaId, kepalaKeluarga.id)
+          )
+          .orderBy(asc(transaksiKas.tanggal), asc(transaksiKas.id)),
+        db
+          .select({
+            id: kepalaKeluarga.id,
+            namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
+            mulaiIuranBulan: kepalaKeluarga.mulaiIuranBulan,
+          })
+          .from(kepalaKeluarga)
+          .orderBy(asc(kepalaKeluarga.namaKepalaKeluarga)),
+        db
+          .select({
+            kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
+            bulan: pembayaranIuran.bulan,
+          })
+          .from(pembayaranIuran)
+          .orderBy(asc(pembayaranIuran.bulan)),
+        db
+          .select({
+            nominalPerBulan: pengaturanIuran.nominalPerBulan,
+            alokasiRt: pengaturanIuran.alokasiRt,
+            alokasiRukem: pengaturanIuran.alokasiRukem,
+            alokasiRw: pengaturanIuran.alokasiRw,
+            mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
+          })
+          .from(pengaturanIuran)
+          .limit(1),
+      ]);
 
     const rawPengaturan = pengaturanRows[0];
     const pengaturanIuranData: PengaturanAlokasiIuran = rawPengaturan
@@ -140,7 +109,6 @@ const getCachedKasPageData = unstable_cache(
       transaksiRows,
       keluargaRows,
       pembayaranRows,
-      setoranRows,
       pengaturanIuran: pengaturanIuranData,
     };
   },
@@ -225,8 +193,7 @@ export default async function KasPage() {
     transaksiRows: rows,
     keluargaRows,
     pembayaranRows,
-    setoranRows,
-    pengaturanIuran,
+    pengaturanIuran: pengaturan,
   } = cachedData;
 
   let runningSaldo = 0;
@@ -285,136 +252,43 @@ export default async function KasPage() {
     colorHex: warnaKategori[idx % warnaKategori.length],
   }));
 
-  // Hitung status iuran & tunggakan per KK dan rekap per Blok
+  // Daftar publik tunggakan: hanya Nama KK yang menunggak + bulan tunggakannya
   const currentYm = getCurrentYearMonth();
   const paidMonthsByKk = new Map<number, string[]>();
-  let akumulasiRt = 0;
-  let akumulasiRukem = 0;
-  let akumulasiRw = 0;
-
   for (const pay of pembayaranRows) {
-    akumulasiRt += pay.nominalRt;
-    akumulasiRukem += pay.nominalRukem;
-    akumulasiRw += pay.nominalRw;
     const list = paidMonthsByKk.get(pay.kepalaKeluargaId);
-    if (list) {
-      list.push(pay.bulan);
-    } else {
-      paidMonthsByKk.set(pay.kepalaKeluargaId, [pay.bulan]);
-    }
+    if (list) list.push(pay.bulan);
+    else paidMonthsByKk.set(pay.kepalaKeluargaId, [pay.bulan]);
   }
 
-  const statusIuranRaw: KasIuranKeluargaItem[] = keluargaRows.map((kk) => {
-    const mulaiBulan =
-      kk.mulaiIuranBulan || pengaturanIuran.mulaiPeriodeBulan;
-    const paidMonths = paidMonthsByKk.get(kk.id) ?? [];
-    const info = hitungStatusIuranKeluarga(
-      mulaiBulan,
-      paidMonths,
-      currentYm,
-      pengaturanIuran.nominalPerBulan
-    );
-    return {
-      id: kk.id,
-      namaKepalaKeluarga: kk.namaKepalaKeluarga,
-      namaRumah: kk.namaRumah,
-      blok: kk.blok,
-      mulaiIuranBulan: mulaiBulan,
-      status: info.status,
-      tunggakanBulan: info.tunggakanBulan,
-      bulanDiMuka: info.bulanDiMuka,
-      totalNominalTunggakan: info.totalNominalTunggakan,
-    };
-  });
+  const tunggakanKkList: KasTunggakanKkItem[] = keluargaRows
+    .map((kk) => {
+      const mulaiBulan = kk.mulaiIuranBulan || pengaturan.mulaiPeriodeBulan;
+      const info = hitungStatusIuranKeluarga(
+        mulaiBulan,
+        paidMonthsByKk.get(kk.id) ?? [],
+        currentYm,
+        pengaturan.nominalPerBulan
+      );
+      return {
+        id: kk.id,
+        namaKepalaKeluarga: kk.namaKepalaKeluarga,
+        tunggakanBulan: info.tunggakanBulan,
+      };
+    })
+    .filter((item) => item.tunggakanBulan.length > 0)
+    .sort((a, b) => {
+      const diff = b.tunggakanBulan.length - a.tunggakanBulan.length;
+      if (diff !== 0) return diff;
+      return a.namaKepalaKeluarga.localeCompare(b.namaKepalaKeluarga, "id");
+    });
 
-  // Prioritaskan KK yang memiliki tunggakan terbanyak di urutan paling atas
-  const statusIuranList = [...statusIuranRaw].sort((a, b) => {
-    const diffTunggakan = b.tunggakanBulan.length - a.tunggakanBulan.length;
-    if (diffTunggakan !== 0) return diffTunggakan;
-    const diffBlok = a.blok.localeCompare(b.blok, "id");
-    if (diffBlok !== 0) return diffBlok;
-    const diffRumah = a.namaRumah.localeCompare(b.namaRumah, "id");
-    if (diffRumah !== 0) return diffRumah;
-    return a.namaKepalaKeluarga.localeCompare(b.namaKepalaKeluarga, "id");
-  });
-
-  let totalKkMenunggak = 0;
-  let totalBulanTunggakan = 0;
-  let totalNominalTunggakan = 0;
-  const blokAccumulator = new Map<
-    string,
-    { totalKk: number; lunasKk: number; menunggakKk: number; totalNominalTunggakan: number }
-  >();
-
-  for (const item of statusIuranList) {
-    const entry = blokAccumulator.get(item.blok) ?? {
-      totalKk: 0,
-      lunasKk: 0,
-      menunggakKk: 0,
-      totalNominalTunggakan: 0,
-    };
-    entry.totalKk += 1;
-
-    if (item.status === "menunggak") {
-      totalKkMenunggak += 1;
-      totalBulanTunggakan += item.tunggakanBulan.length;
-      totalNominalTunggakan += item.totalNominalTunggakan;
-      entry.menunggakKk += 1;
-      entry.totalNominalTunggakan += item.totalNominalTunggakan;
-    } else {
-      entry.lunasKk += 1;
-    }
-
-    blokAccumulator.set(item.blok, entry);
-  }
-
-  const totalKk = statusIuranList.length;
-  const totalKkLunas = totalKk - totalKkMenunggak;
-  const iuranSummary: KasIuranSummary = {
-    totalKk,
-    totalKkMenunggak,
-    totalKkLunas,
-    persenKepatuhan:
-      totalKk > 0 ? Math.round((totalKkLunas / totalKk) * 100) : 100,
-    totalBulanTunggakan,
-    totalNominalTunggakan,
-    nominalPerBulan: pengaturanIuran.nominalPerBulan,
-    alokasiRt: pengaturanIuran.alokasiRt,
-    alokasiRukem: pengaturanIuran.alokasiRukem,
-    alokasiRw: pengaturanIuran.alokasiRw,
-    mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
-    totalBulanTerbayar: pembayaranRows.length,
-    akumulasiRt,
-    akumulasiRukem,
-    akumulasiRw,
+  const iuranSkema: KasIuranSkemaInfo = {
+    nominalPerBulan: pengaturan.nominalPerBulan,
+    alokasiRt: pengaturan.alokasiRt,
+    alokasiRukem: pengaturan.alokasiRukem,
+    alokasiRw: pengaturan.alokasiRw,
   };
-
-  const rekapPerBlok: KasBlokRekap[] = Array.from(blokAccumulator.entries())
-    .sort(([a], [b]) => a.localeCompare(b, "id"))
-    .map(([blok, data]) => ({
-      blok,
-      ...data,
-      persenKepatuhan:
-        data.totalKk > 0
-          ? Math.round((data.lunasKk / data.totalKk) * 100)
-          : 100,
-    }));
-
-  const rekapSetoranList: KasSetoranBulananItem[] =
-    hitungRekapSetoranWajibBulanan({
-      keluargaList: keluargaRows,
-      transaksiList: rows,
-      pembayaranList: pembayaranRows,
-      setoranList: setoranRows,
-      pengaturanIuran,
-      currentYm,
-    }).map(({ bulan, jumlahKkTarget, jumlahBulanIuranMasuk, rukem, rw }) => ({
-      bulan,
-      jumlahKkTarget,
-      jumlahBulanIuranMasuk,
-      rukem,
-      rw,
-    }));
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8 animate-fade-in">
@@ -425,7 +299,7 @@ export default async function KasPage() {
             Transparansi Kas RT
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Laporan arus kas masuk, kas keluar, dan status kepatuhan iuran warga RT 05.
+            Laporan arus kas masuk, kas keluar, dan daftar tunggakan iuran warga RT 05.
           </p>
         </div>
         <SystemDateTimeBadge />
@@ -439,10 +313,8 @@ export default async function KasPage() {
         dataProporsi={dataProporsi}
         tahunAktif={tahunAktif}
         transaksiTerbaru={transaksiTerbaru}
-        statusIuranList={statusIuranList}
-        iuranSummary={iuranSummary}
-        rekapPerBlok={rekapPerBlok}
-        rekapSetoranList={rekapSetoranList}
+        tunggakanList={tunggakanKkList}
+        iuranSkema={iuranSkema}
         currentYm={currentYm}
       />
     </div>

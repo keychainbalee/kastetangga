@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 
 export interface TransaksiItem {
   id: number;
@@ -21,10 +23,12 @@ export interface TransaksiItem {
 
 export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem[] }) {
   
-  // State Filter
+  // State Filter & Pagination
   const [selectedDate, setSelectedDate] = useState<string>(""); // Format YYYY-MM-DD
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [filterTipe, setFilterTipe] = useState<"semua" | "masuk" | "keluar">("semua");
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   // State Kalender Popover (mengikuti tanggal sistem saat ini)
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
@@ -85,6 +89,31 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
     return transaksiFiltered.filter((t) => t.tipe === "keluar").reduce((acc, t) => acc + t.nominal, 0);
   }, [transaksiFiltered]);
 
+  // Pagination
+  const totalPages = Math.max(1, Math.ceil(transaksiFiltered.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
+  const paginatedTransaksi = useMemo(
+    () => transaksiFiltered.slice(startIndex, startIndex + pageSize),
+    [transaksiFiltered, startIndex, pageSize]
+  );
+
+  const pageNumbers = useMemo(() => {
+    const pages: Array<number | "ellipsis"> = [];
+    if (totalPages <= 5) {
+      for (let i = 1; i <= totalPages; i += 1) pages.push(i);
+      return pages;
+    }
+    pages.push(1);
+    if (safePage > 3) pages.push("ellipsis");
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i += 1) pages.push(i);
+    if (safePage < totalPages - 2) pages.push("ellipsis");
+    pages.push(totalPages);
+    return pages;
+  }, [safePage, totalPages]);
+
   // Logika Pembuatan Grid Kalender
   const totalHariDalamBulan = new Date(viewYear, viewMonth + 1, 0).getDate();
   const hariPertamaIndex = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7; // Mulai dari Senin
@@ -94,6 +123,7 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
     const bulanStr = String(viewMonth + 1).padStart(2, "0");
     const dateFormatted = `${viewYear}-${bulanStr}-${hariStr}`;
     setSelectedDate(dateFormatted);
+    setCurrentPage(1);
     setIsCalendarOpen(false);
   };
 
@@ -312,7 +342,10 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
               type="text"
               placeholder="Contoh: Sampah, Iuran, Blok A..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="pl-9 h-9 border-sky-200 bg-sky-50/50 text-xs"
             />
           </div>
@@ -325,7 +358,10 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
           type="button"
           size="xs"
           variant={filterTipe === "semua" ? "default" : "ghost"}
-          onClick={() => setFilterTipe("semua")}
+          onClick={() => {
+            setFilterTipe("semua");
+            setCurrentPage(1);
+          }}
           className={`rounded-lg px-3.5 ${
             filterTipe !== "semua" ? "bg-slate-100 text-slate-600 hover:bg-slate-200" : ""
           }`}
@@ -336,7 +372,10 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
           type="button"
           size="xs"
           variant={filterTipe === "masuk" ? "default" : "ghost"}
-          onClick={() => setFilterTipe("masuk")}
+          onClick={() => {
+            setFilterTipe("masuk");
+            setCurrentPage(1);
+          }}
           className={`rounded-lg px-3.5 ${
             filterTipe !== "masuk" ? "bg-slate-100 text-slate-600 hover:bg-slate-200" : ""
           }`}
@@ -347,7 +386,10 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
           type="button"
           size="xs"
           variant={filterTipe === "keluar" ? "default" : "ghost"}
-          onClick={() => setFilterTipe("keluar")}
+          onClick={() => {
+            setFilterTipe("keluar");
+            setCurrentPage(1);
+          }}
           className={`rounded-lg px-3.5 ${
             filterTipe !== "keluar" ? "bg-slate-100 text-slate-600 hover:bg-slate-200" : ""
           }`}
@@ -375,7 +417,7 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
         <>
           {/* Tampilan 1: Format Kartu untuk HP (sm:hidden) */}
           <div className="sm:hidden space-y-3">
-            {transaksiFiltered.map((item) => (
+            {paginatedTransaksi.map((item) => (
               <div key={item.id} className="bg-white p-4 rounded-xl border border-sky-100 shadow-xs space-y-2">
                 <div className="flex items-center justify-between text-xs gap-2">
                   <span className="text-slate-400 font-medium">{item.tanggalText}</span>
@@ -428,7 +470,7 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {transaksiFiltered.map((item) => (
+                {paginatedTransaksi.map((item) => (
                   <tr key={item.id} className="hover:bg-sky-50/40 transition-colors">
                     <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{item.tanggalText}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
@@ -466,6 +508,89 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Kontrol Pagination */}
+          <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-xs text-slate-500">
+              <span>
+                Menampilkan{" "}
+                <strong className="text-slate-800">
+                  {startIndex + 1}–
+                  {Math.min(startIndex + pageSize, transaksiFiltered.length)}
+                </strong>{" "}
+                dari{" "}
+                <strong className="text-slate-800">
+                  {transaksiFiltered.length}
+                </strong>{" "}
+                transaksi
+              </span>
+              <Select
+                aria-label="Jumlah transaksi per halaman"
+                value={String(pageSize)}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setCurrentPage(1);
+                }}
+                className="w-auto h-8 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-700"
+              >
+                <option value="10">10 / halaman</option>
+                <option value="20">20 / halaman</option>
+                <option value="50">50 / halaman</option>
+              </Select>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                  aria-label="Halaman sebelumnya"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sebelumnya</span>
+                </Button>
+
+                {pageNumbers.map((page, idx) =>
+                  page === "ellipsis" ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="px-1.5 text-xs text-slate-400 select-none"
+                    >
+                      …
+                    </span>
+                  ) : (
+                    <Button
+                      key={page}
+                      type="button"
+                      size="xs"
+                      variant={safePage === page ? "default" : "outline"}
+                      onClick={() => setCurrentPage(page)}
+                      className="min-w-7 px-2"
+                    >
+                      {page}
+                    </Button>
+                  )
+                )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage(Math.min(totalPages, safePage + 1))
+                  }
+                  aria-label="Halaman berikutnya"
+                >
+                  <span className="hidden sm:inline">Berikutnya</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+            )}
           </div>
         </>
       )}

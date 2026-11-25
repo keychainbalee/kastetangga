@@ -135,6 +135,26 @@ export async function ensureAlokasiColumns(): Promise<void> {
       )
     );
 
+    // Perbarui format uraian lama ("Potongan Otomatis ... (X bln iuran)") bila masih ada di DB
+    try {
+      const legacyAutoRows = await db
+        .select({ id: transaksiKas.id })
+        .from(transaksiKas)
+        .where(
+          and(
+            like(transaksiKas.autoKey, "auto:%"),
+            like(transaksiKas.uraian, "Potongan Otomatis %")
+          )
+        )
+        .limit(1);
+
+      if (legacyAutoRows.length > 0) {
+        await syncSemuaPotonganIuran(db);
+      }
+    } catch {
+      // Abaikan jika gagal memeriksa uraian lama
+    }
+
     alokasiSchemaReady = true;
   })().catch((err) => {
     alokasiSchemaPromise = null;
@@ -302,6 +322,7 @@ export async function syncPotonganIuranBulanan(
     const rows = await executor
       .select({
         tanggal: transaksiKas.tanggal,
+        kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
         nominalRukem: pembayaranIuran.nominalRukem,
         nominalRw: pembayaranIuran.nominalRw,
       })
@@ -317,12 +338,14 @@ export async function syncPotonganIuranBulanan(
         )
       );
 
-    const jumlahBulan = rows.length;
+    const jumlahIuran = rows.length;
+    const kkSet = new Set<number>();
     let totalRukem = 0;
     let totalRw = 0;
     let latestTanggal = `${ym}-01`;
 
     for (const r of rows) {
+      kkSet.add(r.kepalaKeluargaId);
       totalRukem += r.nominalRukem;
       totalRw += r.nominalRw;
       if (r.tanggal > latestTanggal) {
@@ -330,22 +353,24 @@ export async function syncPotonganIuranBulanan(
       }
     }
 
+    const jumlahKk = kkSet.size;
     const labelBulan = formatBulanLengkap(ym);
+    const ringkasanBayar = `${jumlahKk} KK • ${jumlahIuran}× iuran`;
 
     await upsertOrDeleteAutoRow(executor, {
       autoKey: `auto:rukem:${ym}`,
       tanggal: latestTanggal,
       kategori: "Alokasi Rukem",
-      uraian: `Potongan Otomatis Rukem — ${labelBulan} (${jumlahBulan} bln iuran)`,
-      nominal: jumlahBulan > 0 ? totalRukem : 0,
+      uraian: `Setoran Wajib Rukem — ${labelBulan} (${ringkasanBayar})`,
+      nominal: jumlahIuran > 0 ? totalRukem : 0,
     });
 
     await upsertOrDeleteAutoRow(executor, {
       autoKey: `auto:rw:${ym}`,
       tanggal: latestTanggal,
       kategori: "Alokasi RW",
-      uraian: `Potongan Otomatis Kas RW — ${labelBulan} (${jumlahBulan} bln iuran)`,
-      nominal: jumlahBulan > 0 ? totalRw : 0,
+      uraian: `Setoran Wajib Kas RW — ${labelBulan} (${ringkasanBayar})`,
+      nominal: jumlahIuran > 0 ? totalRw : 0,
     });
   }
 }

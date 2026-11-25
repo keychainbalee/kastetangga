@@ -13,10 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   formatRupiah,
-  type KasBlokRekap,
-  type KasIuranKeluargaItem,
-  type KasIuranSummary,
-  type KasSetoranBulananItem,
+  type KasIuranSkemaInfo,
+  type KasTunggakanKkItem,
 } from "@/components/kas/types";
 
 const KasTunggakanTab = dynamic(
@@ -24,7 +22,7 @@ const KasTunggakanTab = dynamic(
   {
     loading: () => (
       <Card className="p-5 space-y-3 animate-pulse">
-        <div className="h-24 w-full bg-slate-100 rounded-xl" />
+        <div className="h-10 w-full bg-slate-100 rounded-xl" />
         <div className="h-14 w-full bg-slate-50 rounded-xl" />
         <div className="h-14 w-full bg-slate-50 rounded-xl" />
       </Card>
@@ -40,10 +38,8 @@ interface KasTransparansiClientProps {
   dataProporsi: DataProporsiItem[];
   tahunAktif: number;
   transaksiTerbaru: TransaksiItem[];
-  statusIuranList: KasIuranKeluargaItem[];
-  iuranSummary: KasIuranSummary;
-  rekapPerBlok: KasBlokRekap[];
-  rekapSetoranList: KasSetoranBulananItem[];
+  tunggakanList: KasTunggakanKkItem[];
+  iuranSkema: KasIuranSkemaInfo;
   currentYm: string;
 }
 
@@ -55,10 +51,8 @@ export default function KasTransparansiClient({
   dataProporsi,
   tahunAktif,
   transaksiTerbaru,
-  statusIuranList,
-  iuranSummary,
-  rekapPerBlok,
-  rekapSetoranList,
+  tunggakanList,
+  iuranSkema,
   currentYm,
 }: KasTransparansiClientProps) {
   const [activeTab, setActiveTab] = useState<"arus_kas" | "tunggakan">(
@@ -96,19 +90,19 @@ export default function KasTransparansiClient({
           className="flex-1 sm:flex-initial rounded-xl"
         >
           <CalendarClock className="w-4 h-4" />
-          Iuran & Tunggakan Warga
+          Daftar Tunggakan Warga
           <Badge
             variant={
               activeTab === "tunggakan"
                 ? "secondary"
-                : iuranSummary.totalKkMenunggak > 0
+                : tunggakanList.length > 0
                   ? "destructive"
                   : "success"
             }
             className="ml-0.5 text-[11px]"
           >
-            {iuranSummary.totalKkMenunggak > 0
-              ? `${iuranSummary.totalKkMenunggak} Menunggak`
+            {tunggakanList.length > 0
+              ? `${tunggakanList.length} Menunggak`
               : "Lunas"}
           </Badge>
         </Button>
@@ -178,14 +172,14 @@ export default function KasTransparansiClient({
               <span>
                 Skema Iuran Bulanan{" "}
                 <strong className="text-slate-900">
-                  {formatRupiah(iuranSummary.nominalPerBulan)}/KK
+                  {formatRupiah(iuranSkema.nominalPerBulan)}/KK
                 </strong>
                 :
               </span>
               <span className="font-semibold text-slate-800">
-                {formatRupiah(iuranSummary.alokasiRt)} Kas RT •{" "}
-                {formatRupiah(iuranSummary.alokasiRukem)} Rukem •{" "}
-                {formatRupiah(iuranSummary.alokasiRw)} RW
+                {formatRupiah(iuranSkema.alokasiRt)} Kas RT •{" "}
+                {formatRupiah(iuranSkema.alokasiRukem)} Rukem •{" "}
+                {formatRupiah(iuranSkema.alokasiRw)} RW
               </span>
             </div>
           </Card>
@@ -202,10 +196,7 @@ export default function KasTransparansiClient({
         </div>
       ) : (
         <KasTunggakanTab
-          statusList={statusIuranList}
-          summary={iuranSummary}
-          rekapPerBlok={rekapPerBlok}
-          rekapSetoranList={rekapSetoranList}
+          tunggakanList={tunggakanList}
           currentYm={currentYm}
         />
       )}
