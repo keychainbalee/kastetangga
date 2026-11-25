@@ -1,5 +1,17 @@
-export const DEFAULT_TARIF_IURAN = 50000;
+export const DEFAULT_ALOKASI_RT = 10000;
+export const DEFAULT_ALOKASI_RUKEM = 7000;
+export const DEFAULT_ALOKASI_RW = 3000;
+export const DEFAULT_TARIF_IURAN =
+  DEFAULT_ALOKASI_RT + DEFAULT_ALOKASI_RUKEM + DEFAULT_ALOKASI_RW;
 export const DEFAULT_MULAI_BULAN = "2026-09";
+
+export interface PengaturanAlokasiIuran {
+  nominalPerBulan: number;
+  alokasiRt: number;
+  alokasiRukem: number;
+  alokasiRw: number;
+  mulaiPeriodeBulan: string;
+}
 
 const BULAN_SINGKAT = [
   "Jan",

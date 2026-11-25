@@ -10,9 +10,25 @@ import {
   users,
 } from "./schema";
 import { hashPassword } from "../lib/password";
+import {
+  addMonths,
+  DEFAULT_ALOKASI_RT,
+  DEFAULT_ALOKASI_RUKEM,
+  DEFAULT_ALOKASI_RW,
+  DEFAULT_TARIF_IURAN,
+  formatBulanLengkap,
+  formatBulanSingkat,
+  getCurrentYearMonth,
+} from "../lib/iuran";
 
 // Muat variabel dari file .env
 dotenv.config();
+
+interface SeedIuranTxSpec {
+  kkIndex: number;
+  tanggal: string;
+  bulanIuran: string[];
+}
 
 async function main() {
   const client = createClient({
@@ -21,6 +37,17 @@ async function main() {
   });
 
   const db = drizzle(client);
+
+  // Periode dinamis mengikuti bulan sistem saat seeder dijalankan
+  const currentYm = getCurrentYearMonth();
+  const prev1Ym = addMonths(currentYm, -1);
+  const prev2Ym = addMonths(currentYm, -2);
+  const next1Ym = addMonths(currentYm, 1);
+  const next2Ym = addMonths(currentYm, 2);
+
+  const todayDay = new Date().getDate();
+  const safeCurrentDate = (day: number) =>
+    `${currentYm}-${String(Math.min(day, todayDay)).padStart(2, "0")}`;
 
   try {
     const isReset = process.argv.includes("--reset");
@@ -37,90 +64,7 @@ async function main() {
       await db.delete(users);
     }
 
-    // 1. Seed tabel transaksi_kas jika masih kosong
-    const existingKas = await db.select().from(transaksiKas).limit(1);
-    if (existingKas.length > 0) {
-      console.log("Tabel transaksi_kas sudah berisi data. Seeding transaksi_kas dilewati.");
-    } else {
-      console.log("Mengisi data awal transaksi kas ke Turso...");
-
-      await db.insert(transaksiKas).values([
-        {
-          tanggal: "2026-09-12",
-          tipe: "masuk",
-          kategori: "Iuran Bulanan",
-          uraian: "Iuran Warga Terpadu Periode September",
-          nominal: 3200000,
-        },
-        {
-          tanggal: "2026-09-28",
-          tipe: "keluar",
-          kategori: "Keamanan",
-          uraian: "Pembelian Senter & Rompi Petugas Pos Ronda",
-          nominal: 450000,
-        },
-        {
-          tanggal: "2026-10-03",
-          tipe: "keluar",
-          kategori: "Operasional",
-          uraian: "Honor Bulanan Petugas Kebersihan Sampah",
-          nominal: 800000,
-        },
-        {
-          tanggal: "2026-10-10",
-          tipe: "masuk",
-          kategori: "Donasi",
-          uraian: "Sumbangan Sukarela Warga untuk Kas Lapangan",
-          nominal: 500000,
-        },
-        {
-          tanggal: "2026-10-15",
-          tipe: "masuk",
-          kategori: "Iuran Bulanan",
-          uraian: "Iuran Warga Blok E & F (20 KK)",
-          nominal: 1000000,
-        },
-        {
-          tanggal: "2026-10-25",
-          tipe: "keluar",
-          kategori: "Sosial",
-          uraian: "Santunan Duka Keluarga Alm. Bpk Hendra (Blok B)",
-          nominal: 500000,
-        },
-        {
-          tanggal: "2026-10-28",
-          tipe: "keluar",
-          kategori: "Pemeliharaan",
-          uraian: "Penggantian Lampu Penerangan Jalan (3 Titik)",
-          nominal: 350000,
-        },
-        {
-          tanggal: "2026-11-01",
-          tipe: "masuk",
-          kategori: "Iuran Bulanan",
-          uraian: "Iuran Rutin Warga Blok C & D (20 KK)",
-          nominal: 1000000,
-        },
-        {
-          tanggal: "2026-11-03",
-          tipe: "keluar",
-          kategori: "Operasional",
-          uraian: "Honor Petugas Sampah & Kebersihan Lingkungan",
-          nominal: 800000,
-        },
-        {
-          tanggal: "2026-11-05",
-          tipe: "masuk",
-          kategori: "Iuran Bulanan",
-          uraian: "Iuran Rutin Warga Blok A & B (24 KK)",
-          nominal: 1200000,
-        },
-      ]);
-
-      console.log("Berhasil mengisi 10 data awal transaksi_kas ke Turso!");
-    }
-
-    // 2. Seed tabel users (role admin & user) jika masih kosong
+    // 1. Seed tabel users (role admin & user)
     const existingUsers = await db.select().from(users).limit(1);
     if (existingUsers.length > 0) {
       console.log("Tabel users sudah berisi data. Seeding users dilewati.");
@@ -136,7 +80,6 @@ async function main() {
       }
 
       console.log("Mengisi data awal akun user & admin ke Turso...");
-
       await db.insert(users).values([
         {
           nama: adminNama,
@@ -151,62 +94,347 @@ async function main() {
           role: "user",
         },
       ]);
-
-      console.log("Berhasil mengisi 2 akun awal (admin dari .env & user) ke Turso!");
+      console.log("Berhasil mengisi 2 akun awal (admin dari .env & user).");
     }
 
-    // 3. Seed tabel kategori_kas (dipisah antara kas masuk dan kas keluar)
+    // 2. Seed tabel kategori_kas (masuk & keluar termasuk kategori alokasi otomatis)
     const existingKategori = await db.select().from(kategoriKas).limit(1);
     if (existingKategori.length > 0) {
       console.log("Tabel kategori_kas sudah berisi data. Seeding kategori_kas dilewati.");
     } else {
-      console.log("Mengisi data awal kategori kas (masuk & keluar) ke Turso...");
-
+      console.log("Mengisi data awal kategori kas (masuk & keluar)...");
       await db.insert(kategoriKas).values([
         // Kategori Kas Masuk
         { nama: "Iuran Bulanan", tipe: "masuk" },
         { nama: "Donasi", tipe: "masuk" },
         { nama: "Lainnya", tipe: "masuk" },
         // Kategori Kas Keluar
+        { nama: "Alokasi Rukem", tipe: "keluar" },
+        { nama: "Alokasi RW", tipe: "keluar" },
         { nama: "Operasional", tipe: "keluar" },
         { nama: "Keamanan", tipe: "keluar" },
         { nama: "Pemeliharaan", tipe: "keluar" },
         { nama: "Sosial", tipe: "keluar" },
         { nama: "Lainnya", tipe: "keluar" },
       ]);
-
-      console.log("Berhasil mengisi data awal kategori_kas ke Turso!");
+      console.log("Berhasil mengisi 10 kategori_kas.");
     }
 
-    // 4. Seed tabel kepala_keluarga jika masih kosong
-    const existingKeluarga = await db.select().from(kepalaKeluarga).limit(1);
-    if (existingKeluarga.length > 0) {
-      console.log("Tabel kepala_keluarga sudah berisi data. Seeding kepala_keluarga dilewati.");
-    } else {
-      console.log("Mengisi data awal kepala keluarga ke Turso...");
-
-      await db.insert(kepalaKeluarga).values([
-        { namaKepalaKeluarga: "Bpk. Bambang Sutrisno", namaRumah: "Rumah No. 01", blok: "Blok A", mulaiIuranBulan: "2026-09" },
-        { namaKepalaKeluarga: "Bpk. Rahmat Hidayat", namaRumah: "Rumah No. 05", blok: "Blok A", mulaiIuranBulan: "2026-09" },
-        { namaKepalaKeluarga: "Ibu Siti Aminah", namaRumah: "Rumah No. 02", blok: "Blok B", mulaiIuranBulan: "2026-09" },
-        { namaKepalaKeluarga: "Bpk. Joko Susilo", namaRumah: "Rumah No. 08", blok: "Blok C", mulaiIuranBulan: "2026-09" },
-        { namaKepalaKeluarga: "Bpk. Dedi Kurniawan", namaRumah: "Rumah No. 12", blok: "Blok D", mulaiIuranBulan: "2026-09" },
-      ]);
-
-      console.log("Berhasil mengisi data awal kepala_keluarga ke Turso!");
-    }
-
-    // 5. Seed pengaturan_iuran jika masih kosong
+    // 3. Seed pengaturan_iuran (Rp 20.000 = 10rb RT + 7rb Rukem + 3rb RW)
     const existingPengaturan = await db.select().from(pengaturanIuran).limit(1);
     if (existingPengaturan.length > 0) {
       console.log("Tabel pengaturan_iuran sudah berisi data. Seeding dilewati.");
     } else {
-      console.log("Mengisi pengaturan awal iuran kas RT ke Turso...");
+      console.log("Mengisi pengaturan iuran kas RT (10rb RT, 7rb Rukem, 3rb RW)...");
       await db.insert(pengaturanIuran).values({
-        nominalPerBulan: 50000,
-        mulaiPeriodeBulan: "2026-09",
+        nominalPerBulan: DEFAULT_TARIF_IURAN,
+        alokasiRt: DEFAULT_ALOKASI_RT,
+        alokasiRukem: DEFAULT_ALOKASI_RUKEM,
+        alokasiRw: DEFAULT_ALOKASI_RW,
+        mulaiPeriodeBulan: prev2Ym,
       });
-      console.log("Berhasil mengisi pengaturan_iuran ke Turso!");
+      console.log(
+        `Berhasil mengisi pengaturan_iuran (Rp ${DEFAULT_TARIF_IURAN}/bln mulai ${prev2Ym}).`
+      );
+    }
+
+    // 4. Seed tabel kepala_keluarga
+    let keluargaRows = await db.select().from(kepalaKeluarga);
+    if (keluargaRows.length > 0) {
+      console.log("Tabel kepala_keluarga sudah berisi data. Seeding kepala_keluarga dilewati.");
+    } else {
+      console.log("Mengisi 8 data awal kepala keluarga lintas Blok A - D...");
+      keluargaRows = await db
+        .insert(kepalaKeluarga)
+        .values([
+          {
+            namaKepalaKeluarga: "Bpk. Bambang Sutrisno",
+            namaRumah: "Rumah No. 01",
+            blok: "Blok A",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Bpk. Rahmat Hidayat",
+            namaRumah: "Rumah No. 05",
+            blok: "Blok A",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Bpk. Agus Salim",
+            namaRumah: "Rumah No. 09",
+            blok: "Blok A",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Ibu Siti Aminah",
+            namaRumah: "Rumah No. 02",
+            blok: "Blok B",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Bpk. Hendra Wijaya",
+            namaRumah: "Rumah No. 06",
+            blok: "Blok B",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Bpk. Joko Susilo",
+            namaRumah: "Rumah No. 08",
+            blok: "Blok C",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Ibu Ratna Dewi",
+            namaRumah: "Rumah No. 11",
+            blok: "Blok C",
+            mulaiIuranBulan: prev2Ym,
+          },
+          {
+            namaKepalaKeluarga: "Bpk. Dedi Kurniawan",
+            namaRumah: "Rumah No. 12",
+            blok: "Blok D",
+            mulaiIuranBulan: prev2Ym,
+          },
+        ])
+        .returning();
+      console.log(`Berhasil mengisi ${keluargaRows.length} kepala_keluarga.`);
+    }
+
+    // 5. Seed transaksi_kas, pembayaran_iuran (snapshot RT/Rukem/RW), & potongan otomatis bulanan
+    const existingKas = await db.select().from(transaksiKas).limit(1);
+    if (existingKas.length > 0) {
+      console.log(
+        "Tabel transaksi_kas sudah berisi data. Seeding transaksi_kas & pembayaran_iuran dilewati."
+      );
+    } else {
+      console.log(
+        "Mengisi transaksi kas, rincian pembayaran iuran warga, dan potongan otomatis Rukem & RW..."
+      );
+
+      // 5a. Transaksi umum (Donasi & Pengeluaran Operasional RT)
+      await db.insert(transaksiKas).values([
+        {
+          tanggal: `${prev2Ym}-03`,
+          tipe: "masuk",
+          kategori: "Donasi",
+          uraian: "Sumbangan Awal Kas Lingkungan Warga RT 05",
+          nominal: 1500000,
+          kepalaKeluargaId: null,
+        },
+        {
+          tanggal: `${prev2Ym}-24`,
+          tipe: "keluar",
+          kategori: "Keamanan",
+          uraian: "Pembelian Senter & Rompi Petugas Pos Ronda",
+          nominal: 350000,
+          kepalaKeluargaId: null,
+        },
+        {
+          tanggal: `${prev1Ym}-08`,
+          tipe: "masuk",
+          kategori: "Donasi",
+          uraian: "Donasi Sukarela Warga untuk Perbaikan Pos RT",
+          nominal: 500000,
+          kepalaKeluargaId: null,
+        },
+        {
+          tanggal: `${prev1Ym}-14`,
+          tipe: "keluar",
+          kategori: "Operasional",
+          uraian: "Honor Bulanan Petugas Kebersihan Sampah",
+          nominal: 300000,
+          kepalaKeluargaId: null,
+        },
+        {
+          tanggal: `${prev1Ym}-26`,
+          tipe: "keluar",
+          kategori: "Pemeliharaan",
+          uraian: "Penggantian Lampu Penerangan Jalan (3 Titik)",
+          nominal: 250000,
+          kepalaKeluargaId: null,
+        },
+        {
+          tanggal: safeCurrentDate(6),
+          tipe: "keluar",
+          kategori: "Sosial",
+          uraian: "Konsumsi Kerja Bakti Bersih Lingkungan RT 05",
+          nominal: 200000,
+          kepalaKeluargaId: null,
+        },
+      ]);
+
+      // 5b. Transaksi Iuran Warga (terhubung ke kepala_keluarga & pembayaran_iuran)
+      // Status akhir:
+      // - Bayar di Muka: Bpk. Bambang (+1 bln), Bpk. Joko (+2 bln)
+      // - Lunas: Bpk. Rahmat, Ibu Siti, Bpk. Dedi
+      // - Menunggak: Bpk. Agus (1 bln), Bpk. Hendra (2 bln), Ibu Ratna (3 bln)
+      const iuranTxSpecs: SeedIuranTxSpec[] = [
+        // Bulan prev2Ym
+        {
+          kkIndex: 0, // Bpk. Bambang - bayar rapel 4 bulan sekaligus
+          tanggal: `${prev2Ym}-05`,
+          bulanIuran: [prev2Ym, prev1Ym, currentYm, next1Ym],
+        },
+        {
+          kkIndex: 1, // Bpk. Rahmat
+          tanggal: `${prev2Ym}-07`,
+          bulanIuran: [prev2Ym],
+        },
+        {
+          kkIndex: 2, // Bpk. Agus
+          tanggal: `${prev2Ym}-09`,
+          bulanIuran: [prev2Ym],
+        },
+        {
+          kkIndex: 3, // Ibu Siti
+          tanggal: `${prev2Ym}-10`,
+          bulanIuran: [prev2Ym],
+        },
+        {
+          kkIndex: 4, // Bpk. Hendra
+          tanggal: `${prev2Ym}-12`,
+          bulanIuran: [prev2Ym],
+        },
+        {
+          kkIndex: 5, // Bpk. Joko - bayar 2 bulan sekaligus
+          tanggal: `${prev2Ym}-14`,
+          bulanIuran: [prev2Ym, prev1Ym],
+        },
+        {
+          kkIndex: 7, // Bpk. Dedi
+          tanggal: `${prev2Ym}-16`,
+          bulanIuran: [prev2Ym],
+        },
+
+        // Bulan prev1Ym
+        {
+          kkIndex: 1, // Bpk. Rahmat
+          tanggal: `${prev1Ym}-05`,
+          bulanIuran: [prev1Ym],
+        },
+        {
+          kkIndex: 2, // Bpk. Agus
+          tanggal: `${prev1Ym}-08`,
+          bulanIuran: [prev1Ym],
+        },
+        {
+          kkIndex: 3, // Ibu Siti
+          tanggal: `${prev1Ym}-11`,
+          bulanIuran: [prev1Ym],
+        },
+        {
+          kkIndex: 7, // Bpk. Dedi
+          tanggal: `${prev1Ym}-15`,
+          bulanIuran: [prev1Ym],
+        },
+
+        // Bulan currentYm
+        {
+          kkIndex: 1, // Bpk. Rahmat
+          tanggal: safeCurrentDate(3),
+          bulanIuran: [currentYm],
+        },
+        {
+          kkIndex: 3, // Ibu Siti
+          tanggal: safeCurrentDate(4),
+          bulanIuran: [currentYm],
+        },
+        {
+          kkIndex: 5, // Bpk. Joko - bayar di muka 3 bulan sekaligus
+          tanggal: safeCurrentDate(5),
+          bulanIuran: [currentYm, next1Ym, next2Ym],
+        },
+        {
+          kkIndex: 7, // Bpk. Dedi
+          tanggal: safeCurrentDate(7),
+          bulanIuran: [currentYm],
+        },
+      ];
+
+      const monthlyDeductionMap = new Map<
+        string,
+        { jumlahBulan: number; totalRukem: number; totalRw: number; latestTanggal: string }
+      >();
+
+      let totalBulanIuranSeeded = 0;
+
+      for (const spec of iuranTxSpecs) {
+        const kk = keluargaRows[spec.kkIndex];
+        if (!kk) continue;
+
+        const jumlahBulan = spec.bulanIuran.length;
+        const daftarBulan = spec.bulanIuran.map(formatBulanSingkat).join(", ");
+        const [insertedTx] = await db
+          .insert(transaksiKas)
+          .values({
+            tanggal: spec.tanggal,
+            tipe: "masuk",
+            kategori: "Iuran Bulanan",
+            uraian: `Iuran Kas ${kk.namaKepalaKeluarga} (${jumlahBulan} Bulan: ${daftarBulan})`,
+            nominal: jumlahBulan * DEFAULT_TARIF_IURAN,
+            kepalaKeluargaId: kk.id,
+          })
+          .returning();
+
+        await db.insert(pembayaranIuran).values(
+          spec.bulanIuran.map((bulan) => ({
+            transaksiId: insertedTx.id,
+            kepalaKeluargaId: kk.id,
+            bulan,
+            nominalRt: DEFAULT_ALOKASI_RT,
+            nominalRukem: DEFAULT_ALOKASI_RUKEM,
+            nominalRw: DEFAULT_ALOKASI_RW,
+          }))
+        );
+
+        totalBulanIuranSeeded += jumlahBulan;
+
+        const txYm = spec.tanggal.slice(0, 7);
+        const acc = monthlyDeductionMap.get(txYm) ?? {
+          jumlahBulan: 0,
+          totalRukem: 0,
+          totalRw: 0,
+          latestTanggal: spec.tanggal,
+        };
+        acc.jumlahBulan += jumlahBulan;
+        acc.totalRukem += jumlahBulan * DEFAULT_ALOKASI_RUKEM;
+        acc.totalRw += jumlahBulan * DEFAULT_ALOKASI_RW;
+        if (spec.tanggal > acc.latestTanggal) {
+          acc.latestTanggal = spec.tanggal;
+        }
+        monthlyDeductionMap.set(txYm, acc);
+      }
+
+      // 5c. Insert 2 baris potongan otomatis bulanan (Alokasi Rukem & Alokasi RW) per bulan uang diterima
+      const sortedYms = Array.from(monthlyDeductionMap.keys()).sort();
+      for (const ym of sortedYms) {
+        const acc = monthlyDeductionMap.get(ym)!;
+        const labelBulan = formatBulanLengkap(ym);
+        await db.insert(transaksiKas).values([
+          {
+            tanggal: acc.latestTanggal,
+            tipe: "keluar",
+            kategori: "Alokasi Rukem",
+            uraian: `Potongan Otomatis Rukem — ${labelBulan} (${acc.jumlahBulan} bln iuran)`,
+            nominal: acc.totalRukem,
+            kepalaKeluargaId: null,
+            autoKey: `auto:rukem:${ym}`,
+          },
+          {
+            tanggal: acc.latestTanggal,
+            tipe: "keluar",
+            kategori: "Alokasi RW",
+            uraian: `Potongan Otomatis Kas RW — ${labelBulan} (${acc.jumlahBulan} bln iuran)`,
+            nominal: acc.totalRw,
+            kepalaKeluargaId: null,
+            autoKey: `auto:rw:${ym}`,
+          },
+        ]);
+      }
+
+      console.log(
+        `Berhasil mengisi transaksi kas, ${totalBulanIuranSeeded} bulan pembayaran_iuran, dan ${sortedYms.length * 2} baris potongan otomatis Rukem & RW!`
+      );
     }
   } finally {
     // Selalu tutup koneksi dengan rapi

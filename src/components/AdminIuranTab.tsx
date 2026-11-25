@@ -18,6 +18,7 @@ import {
   addMonths,
   formatBulanSingkat,
   hitungStatusIuranKeluarga,
+  type PengaturanAlokasiIuran,
 } from "@/lib/iuran";
 
 export interface IuranKeluargaItem {
@@ -33,6 +34,9 @@ export interface PembayaranIuranItem {
   transaksiId: number;
   kepalaKeluargaId: number;
   bulan: string;
+  nominalRt: number;
+  nominalRukem: number;
+  nominalRw: number;
 }
 
 function formatRupiah(num: number): string {
@@ -48,27 +52,16 @@ export default function AdminIuranTab({
   pembayaranIuranList,
   pengaturanIuran,
   currentYm,
-  busy,
-  onSavePengaturan,
+  onOpenPengaturan,
   onBayarCepat,
 }: {
   keluargaList: IuranKeluargaItem[];
   pembayaranIuranList: PembayaranIuranItem[];
-  pengaturanIuran: { nominalPerBulan: number; mulaiPeriodeBulan: string };
+  pengaturanIuran: PengaturanAlokasiIuran;
   currentYm: string;
-  busy: boolean;
-  onSavePengaturan: (
-    nominalPerBulan: number,
-    mulaiPeriodeBulan: string
-  ) => Promise<void>;
+  onOpenPengaturan?: () => void;
   onBayarCepat: (kk: IuranKeluargaItem, defaultMonths: string[]) => void;
 }) {
-  const [tarifInput, setTarifInput] = useState(
-    String(pengaturanIuran.nominalPerBulan)
-  );
-  const [mulaiPeriodeInput, setMulaiPeriodeInput] = useState(
-    pengaturanIuran.mulaiPeriodeBulan
-  );
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<
     "semua" | "menunggak" | "lunas"
@@ -150,11 +143,6 @@ export default function AdminIuranTab({
     });
   }, [statusList, filterStatus, filterBlok, searchQuery]);
 
-  const handleSubmitPengaturan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await onSavePengaturan(Number(tarifInput), mulaiPeriodeInput);
-  };
-
   const getNextUnpaidMonth = (paidSet: Set<string>, mulaiBulan: string): string => {
     let cursor = mulaiBulan || currentYm;
     let guard = 0;
@@ -167,57 +155,36 @@ export default function AdminIuranTab({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Pengaturan Tarif & Periode Iuran */}
-      <Card className="p-4 sm:p-5">
-        <form onSubmit={handleSubmitPengaturan} className="space-y-3">
-          <div className="flex items-center gap-2 text-slate-900">
-            <Settings className="w-4 h-4 text-sky-600" />
-            <h2 className="text-sm sm:text-base font-bold">
-              Pengaturan Tarif & Periode Wajib Iuran RT
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-600">
-                Tarif Standar / Bulan (Rp)
-              </label>
-              <Input
-                type="number"
-                min={1}
-                step={1}
-                value={tarifInput}
-                onChange={(e) => setTarifInput(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-600">
-                Mulai Periode Iuran RT (Default KK Baru)
-              </label>
-              <Input
-                type="month"
-                value={mulaiPeriodeInput}
-                onChange={(e) => setMulaiPeriodeInput(e.target.value)}
-                required
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={busy}
-              className="sm:col-span-2 lg:col-span-1"
-            >
-              {busy ? "Menyimpan..." : "Simpan Pengaturan"}
-            </Button>
-          </div>
-        </form>
-      </Card>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Info Ringkas Tarif Aktif + Pintasan ke Tab Pengaturan Iuran */}
+      <div className="bg-white border border-sky-100 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="text-xs text-slate-600">
+          Tarif aktif:{" "}
+          <strong className="text-slate-900">
+            {formatRupiah(pengaturanIuran.nominalPerBulan)}/bln
+          </strong>{" "}
+          <span className="text-slate-500">
+            (RT {formatRupiah(pengaturanIuran.alokasiRt)} • Rukem{" "}
+            {formatRupiah(pengaturanIuran.alokasiRukem)} • RW{" "}
+            {formatRupiah(pengaturanIuran.alokasiRw)})
+          </span>
+        </div>
+        {onOpenPengaturan && (
+          <Button
+            type="button"
+            variant="outlineSky"
+            size="xs"
+            onClick={onOpenPengaturan}
+            className="self-start sm:self-auto"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            Atur Tarif & Alokasi
+          </Button>
+        )}
+      </div>
 
       {/* Ringkasan Tunggakan */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <Card className="bg-red-600 border-red-600 text-white p-4 sm:p-5 shadow-sm space-y-1">
           <div className="flex items-center justify-between text-red-100">
             <span className="text-xs font-bold uppercase tracking-wider">

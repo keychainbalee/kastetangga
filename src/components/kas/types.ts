@@ -18,7 +18,14 @@ export interface KasIuranSummary {
   totalBulanTunggakan: number;
   totalNominalTunggakan: number;
   nominalPerBulan: number;
+  alokasiRt: number;
+  alokasiRukem: number;
+  alokasiRw: number;
   mulaiPeriodeBulan: string;
+  totalBulanTerbayar: number;
+  akumulasiRt: number;
+  akumulasiRukem: number;
+  akumulasiRw: number;
 }
 
 export interface KasBlokRekap {

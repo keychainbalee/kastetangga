@@ -9,7 +9,10 @@ import {
   users,
 } from "@/db/schema";
 import { getSession } from "@/lib/auth";
-import { getPengaturanIuran } from "@/lib/kepala-keluarga";
+import {
+  ensureAlokasiColumns,
+  getPengaturanIuran,
+} from "@/lib/kepala-keluarga";
 import AdminAccessDenied from "@/components/AdminAccessDenied";
 import AdminDashboardClient from "@/components/AdminDashboardClient";
 
@@ -28,6 +31,8 @@ export default async function AdminPage() {
     return <AdminAccessDenied user={session} />;
   }
 
+  await ensureAlokasiColumns();
+
   const [
     transaksiRows,
     userRows,
@@ -45,6 +50,7 @@ export default async function AdminPage() {
         uraian: transaksiKas.uraian,
         nominal: transaksiKas.nominal,
         kepalaKeluargaId: transaksiKas.kepalaKeluargaId,
+        autoKey: transaksiKas.autoKey,
       })
       .from(transaksiKas)
       .orderBy(desc(transaksiKas.tanggal), desc(transaksiKas.id)),
@@ -86,6 +92,9 @@ export default async function AdminPage() {
         transaksiId: pembayaranIuran.transaksiId,
         kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
         bulan: pembayaranIuran.bulan,
+        nominalRt: pembayaranIuran.nominalRt,
+        nominalRukem: pembayaranIuran.nominalRukem,
+        nominalRw: pembayaranIuran.nominalRw,
       })
       .from(pembayaranIuran)
       .orderBy(asc(pembayaranIuran.bulan)),

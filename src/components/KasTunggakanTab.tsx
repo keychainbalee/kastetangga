@@ -6,6 +6,7 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Layers,
   Percent,
   Search,
 } from "lucide-react";
@@ -131,6 +132,62 @@ export default function KasTunggakanTab({
           </span>
         </Card>
       </div>
+
+      {/* 1b. Rincian Skema & Realisasi Pembagian Iuran (RT, Rukem, RW) */}
+      <Card className="p-4 sm:p-5 space-y-3 bg-sky-50/50 border-sky-200">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          <div className="flex items-center gap-2 text-slate-900">
+            <Layers className="w-4 h-4 text-sky-600 shrink-0" />
+            <h2 className="text-sm sm:text-base font-bold">
+              Transparansi Pembagian Iuran ({summary.totalBulanTerbayar} Bulan Terbayar)
+            </h2>
+          </div>
+          <span className="text-xs text-slate-600 font-medium">
+            Tarif {formatRupiah(summary.nominalPerBulan)}/bln ={" "}
+            <strong>{formatRupiah(summary.alokasiRt)}</strong> RT •{" "}
+            <strong>{formatRupiah(summary.alokasiRukem)}</strong> Rukem •{" "}
+            <strong>{formatRupiah(summary.alokasiRw)}</strong> RW
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="bg-white border border-sky-200 rounded-xl p-3.5 space-y-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-700 block">
+              Jatah Bersih Kas RT
+            </span>
+            <p className="text-lg font-black text-slate-900">
+              {formatRupiah(summary.akumulasiRt)}
+            </p>
+            <span className="text-[11px] text-slate-500 block">
+              {formatRupiah(summary.alokasiRt)} / bulan iuran
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700 block">
+              Alokasi Dana Rukem
+            </span>
+            <p className="text-lg font-black text-slate-900">
+              {formatRupiah(summary.akumulasiRukem)}
+            </p>
+            <span className="text-[11px] text-slate-500 block">
+              {formatRupiah(summary.alokasiRukem)} / bulan iuran (terpotong otomatis)
+            </span>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">
+              Alokasi Kas RW
+            </span>
+            <p className="text-lg font-black text-slate-900">
+              {formatRupiah(summary.akumulasiRw)}
+            </p>
+            <span className="text-[11px] text-slate-500 block">
+              {formatRupiah(summary.alokasiRw)} / bulan iuran (terpotong otomatis)
+            </span>
+          </div>
+        </div>
+      </Card>
 
       {/* 2. Rekap Kepatuhan per Blok (Klik untuk Filter Cepat) */}
       {rekapPerBlok.length > 0 && (

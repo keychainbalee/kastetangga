@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Home,
   LogOut,
+  Settings,
   Shield,
   Tag,
   Users,
@@ -36,6 +37,7 @@ import {
   formatBulanSingkat,
   getCurrentYearMonth,
   hitungStatusIuranKeluarga,
+  type PengaturanAlokasiIuran,
 } from "@/lib/iuran";
 import {
   formatRupiah,
@@ -60,6 +62,10 @@ const AdminTransaksiTab = dynamic(
 const AdminIuranTab = dynamic(() => import("@/components/AdminIuranTab"), {
   loading: TabSkeleton,
 });
+const AdminPengaturanIuranTab = dynamic(
+  () => import("@/components/admin/AdminPengaturanIuranTab"),
+  { loading: TabSkeleton }
+);
 const AdminKeluargaTab = dynamic(
   () => import("@/components/admin/AdminKeluargaTab"),
   { loading: TabSkeleton }
@@ -104,11 +110,16 @@ export default function AdminDashboardClient({
   kategoriList: AdminKategoriRow[];
   keluargaList: AdminKeluargaRow[];
   pembayaranIuranList: PembayaranIuranItem[];
-  pengaturanIuran: { nominalPerBulan: number; mulaiPeriodeBulan: string };
+  pengaturanIuran: PengaturanAlokasiIuran;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
-    "transaksi" | "iuran" | "keluarga" | "kategori" | "users"
+    | "transaksi"
+    | "iuran"
+    | "pengaturan_iuran"
+    | "keluarga"
+    | "kategori"
+    | "users"
   >("transaksi");
   const [alertState, setAlertState] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -299,6 +310,7 @@ export default function AdminDashboardClient({
   };
 
   const openEditTx = (tx: AdminTransaksiRow) => {
+    if (tx.autoKey) return;
     const existingMonths = paidMonthsByTx.get(tx.id) ?? [];
     setEditingTx(tx);
     setTxTanggal(tx.tanggal);
@@ -516,26 +528,30 @@ export default function AdminDashboardClient({
     }
   };
 
-  const handleSavePengaturan = async (
-    nominalPerBulan: number,
-    mulaiPeriodeBulan: string
-  ) => {
+  const handleSavePengaturan = async (payload: {
+    alokasiRt: number;
+    alokasiRukem: number;
+    alokasiRw: number;
+    mulaiPeriodeBulan: string;
+  }) => {
     setBusy(true);
     clearAlert();
     try {
       const res = await fetch("/api/admin/pengaturan-iuran", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nominalPerBulan, mulaiPeriodeBulan }),
+        body: JSON.stringify(payload),
       });
       const data = (await res.json()) as { error?: string };
       if (!res.ok) {
         showAlert("error", data.error || "Gagal menyimpan pengaturan iuran.");
         return;
       }
+      const totalTarif =
+        payload.alokasiRt + payload.alokasiRukem + payload.alokasiRw;
       showAlert(
         "edit",
-        `Pengaturan iuran diperbarui: ${formatRupiah(nominalPerBulan)}/bulan mulai ${formatBulanSingkat(mulaiPeriodeBulan)}.`
+        `Skema iuran diperbarui: Total ${formatRupiah(totalTarif)}/bln (RT ${formatRupiah(payload.alokasiRt)} • Rukem ${formatRupiah(payload.alokasiRukem)} • RW ${formatRupiah(payload.alokasiRw)}).`
       );
       router.refresh();
     } catch {
@@ -985,6 +1001,21 @@ export default function AdminDashboardClient({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "pengaturan_iuran"}
+            onClick={() => setActiveTab("pengaturan_iuran")}
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+              activeTab === "pengaturan_iuran"
+                ? "bg-sky-500 text-white shadow-xs"
+                : "bg-white hover:bg-sky-50 text-slate-600 border border-slate-200"
+            }`}
+          >
+            <Settings className="w-4 h-4 shrink-0" />
+            Pengaturan Iuran
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "keluarga"}
             onClick={() => setActiveTab("keluarga")}
             className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
@@ -1047,9 +1078,17 @@ export default function AdminDashboardClient({
             pembayaranIuranList={pembayaranIuranList}
             pengaturanIuran={pengaturanIuran}
             currentYm={currentYm}
+            onOpenPengaturan={() => setActiveTab("pengaturan_iuran")}
+            onBayarCepat={handleBayarCepat}
+          />
+        )}
+
+        {activeTab === "pengaturan_iuran" && (
+          <AdminPengaturanIuranTab
+            pembayaranIuranList={pembayaranIuranList}
+            pengaturanIuran={pengaturanIuran}
             busy={busy}
             onSavePengaturan={handleSavePengaturan}
-            onBayarCepat={handleBayarCepat}
           />
         )}
 
@@ -1231,18 +1270,48 @@ export default function AdminDashboardClient({
                       </label>
 
                       {txCatatBulanIuran && (
-                        <IuranBulanPicker
-                          mulaiIuranBulan={
-                            keluargaById.get(Number(txKepalaKeluargaId))
-                              ?.mulaiIuranBulan ??
-                            pengaturanIuran.mulaiPeriodeBulan
-                          }
-                          selectedMonths={txBulanIuran}
-                          alreadyPaidInOtherTx={alreadyPaidInOtherTx}
-                          tarifPerBulan={pengaturanIuran.nominalPerBulan}
-                          currentYm={currentYm}
-                          onChangeMonths={handleChangeBulanIuran}
-                        />
+                        <>
+                          <IuranBulanPicker
+                            mulaiIuranBulan={
+                              keluargaById.get(Number(txKepalaKeluargaId))
+                                ?.mulaiIuranBulan ??
+                              pengaturanIuran.mulaiPeriodeBulan
+                            }
+                            selectedMonths={txBulanIuran}
+                            alreadyPaidInOtherTx={alreadyPaidInOtherTx}
+                            tarifPerBulan={pengaturanIuran.nominalPerBulan}
+                            currentYm={currentYm}
+                            onChangeMonths={handleChangeBulanIuran}
+                          />
+                          {txBulanIuran.length > 0 && (
+                            <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-[11px] text-sky-900 space-y-0.5">
+                              <span className="font-bold block">
+                                Pembagian Otomatis ({txBulanIuran.length} bulan):
+                              </span>
+                              <span>
+                                Kas RT{" "}
+                                <strong>
+                                  {formatRupiah(
+                                    txBulanIuran.length * pengaturanIuran.alokasiRt
+                                  )}
+                                </strong>{" "}
+                                • Potongan Rukem{" "}
+                                <strong>
+                                  {formatRupiah(
+                                    txBulanIuran.length *
+                                      pengaturanIuran.alokasiRukem
+                                  )}
+                                </strong>{" "}
+                                • Potongan RW{" "}
+                                <strong>
+                                  {formatRupiah(
+                                    txBulanIuran.length * pengaturanIuran.alokasiRw
+                                  )}
+                                </strong>
+                              </span>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}

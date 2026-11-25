@@ -166,24 +166,42 @@ export function validateKepalaKeluargaInput(body: Record<string, unknown>): {
 
 export interface PengaturanIuranPayload {
   nominalPerBulan: number;
+  alokasiRt: number;
+  alokasiRukem: number;
+  alokasiRw: number;
   mulaiPeriodeBulan: string;
 }
 
 /**
- * Memvalidasi input pengaturan tarif dan periode mulai iuran kas RT.
+ * Memvalidasi input pengaturan tarif, alokasi pos (RT, Rukem, RW), dan periode mulai iuran kas RT.
  */
 export function validatePengaturanIuranInput(body: Record<string, unknown>): {
   data?: PengaturanIuranPayload;
   error?: string;
 } {
-  const nominalPerBulan = Number(body.nominalPerBulan);
+  const alokasiRt = Number(body.alokasiRt);
+  const alokasiRukem = Number(body.alokasiRukem);
+  const alokasiRw = Number(body.alokasiRw);
   const mulaiPeriodeBulan =
     typeof body.mulaiPeriodeBulan === "string"
       ? body.mulaiPeriodeBulan.trim()
       : "";
 
-  if (!Number.isInteger(nominalPerBulan) || nominalPerBulan <= 0) {
-    return { error: "Nominal iuran per bulan harus angka bulat positif." };
+  if (!Number.isInteger(alokasiRt) || alokasiRt < 0) {
+    return { error: "Alokasi Kas RT harus berupa angka bulat 0 atau positif." };
+  }
+  if (!Number.isInteger(alokasiRukem) || alokasiRukem < 0) {
+    return { error: "Potongan Rukem harus berupa angka bulat 0 atau positif." };
+  }
+  if (!Number.isInteger(alokasiRw) || alokasiRw < 0) {
+    return { error: "Potongan RW harus berupa angka bulat 0 atau positif." };
+  }
+
+  const nominalPerBulan = alokasiRt + alokasiRukem + alokasiRw;
+  if (nominalPerBulan <= 0) {
+    return {
+      error: "Total tarif iuran per bulan (RT + Rukem + RW) harus lebih dari Rp 0.",
+    };
   }
   if (!isValidBulan(mulaiPeriodeBulan)) {
     return { error: "Format bulan mulai periode tidak valid (gunakan YYYY-MM)." };
@@ -192,6 +210,9 @@ export function validatePengaturanIuranInput(body: Record<string, unknown>): {
   return {
     data: {
       nominalPerBulan,
+      alokasiRt,
+      alokasiRukem,
+      alokasiRw,
       mulaiPeriodeBulan,
     },
   };

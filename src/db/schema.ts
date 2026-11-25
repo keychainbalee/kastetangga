@@ -22,6 +22,7 @@ export const transaksiKas = sqliteTable("transaksi_kas", {
     () => kepalaKeluarga.id,
     { onDelete: "set null" }
   ),
+  autoKey: text("auto_key"), // Penanda baris otomatis sistem (misal: "auto:rukem:2026-11")
   createdAt: text("created_at").$defaultFn(nowIso),
 });
 
@@ -36,6 +37,9 @@ export const pembayaranIuran = sqliteTable(
       .notNull()
       .references(() => kepalaKeluarga.id, { onDelete: "cascade" }),
     bulan: text("bulan").notNull(), // Format: YYYY-MM (misal: "2026-11")
+    nominalRt: integer("nominal_rt").notNull().default(10000),
+    nominalRukem: integer("nominal_rukem").notNull().default(7000),
+    nominalRw: integer("nominal_rw").notNull().default(3000),
     createdAt: text("created_at").$defaultFn(nowIso),
   },
   (table) => [
@@ -45,7 +49,10 @@ export const pembayaranIuran = sqliteTable(
 
 export const pengaturanIuran = sqliteTable("pengaturan_iuran", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  nominalPerBulan: integer("nominal_per_bulan").notNull().default(50000),
+  nominalPerBulan: integer("nominal_per_bulan").notNull().default(20000),
+  alokasiRt: integer("alokasi_rt").notNull().default(10000),
+  alokasiRukem: integer("alokasi_rukem").notNull().default(7000),
+  alokasiRw: integer("alokasi_rw").notNull().default(3000),
   mulaiPeriodeBulan: text("mulai_periode_bulan").notNull().default("2026-09"),
   updatedAt: text("updated_at").$defaultFn(nowIso),
 });

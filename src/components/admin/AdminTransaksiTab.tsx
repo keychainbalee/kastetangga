@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -105,6 +105,7 @@ export default function AdminTransaksiTab({
           {/* Tampilan Mobile */}
           <div className="divide-y divide-slate-100 md:hidden">
             {filteredTransaksi.map((tx) => {
+              const isAuto = Boolean(tx.autoKey);
               const kk =
                 tx.tipe === "masuk" && tx.kepalaKeluargaId !== null
                   ? keluargaById.get(tx.kepalaKeluargaId)
@@ -141,9 +142,16 @@ export default function AdminTransaksiTab({
                   </div>
 
                   <div className="flex items-center justify-between text-sm">
-                    <Badge variant="sky" className="rounded-md font-medium">
-                      {tx.kategori}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="sky" className="rounded-md font-medium">
+                        {tx.kategori}
+                      </Badge>
+                      {isAuto && (
+                        <Badge variant="secondary" className="rounded-md">
+                          Otomatis
+                        </Badge>
+                      )}
+                    </div>
                     <span
                       className={`font-bold ${
                         tx.tipe === "masuk" ? "text-emerald-700" : "text-rose-600"
@@ -155,45 +163,57 @@ export default function AdminTransaksiTab({
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-1">
-                    <Button
-                      type="button"
-                      variant="warning"
-                      size="xs"
-                      onClick={() => onOpenEdit(tx)}
-                    >
-                      <Pencil className="w-3.5 h-3.5" />
-                      Edit
-                    </Button>
-                    {confirmDeleteTxId === tx.id ? (
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="xs"
-                          onClick={() => handleConfirmDelete(tx.id)}
-                          disabled={busy}
-                        >
-                          Ya, Hapus
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          onClick={() => setConfirmDeleteTxId(null)}
-                        >
-                          Batal
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        size="xs"
-                        onClick={() => setConfirmDeleteTxId(tx.id)}
+                    {isAuto ? (
+                      <Badge
+                        variant="secondary"
+                        className="gap-1 py-1 text-[11px] text-slate-600"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Hapus
-                      </Button>
+                        <Lock className="w-3 h-3" />
+                        Otomatis Sistem
+                      </Badge>
+                    ) : (
+                      <>
+                        <Button
+                          type="button"
+                          variant="warning"
+                          size="xs"
+                          onClick={() => onOpenEdit(tx)}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          Edit
+                        </Button>
+                        {confirmDeleteTxId === tx.id ? (
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="xs"
+                              onClick={() => handleConfirmDelete(tx.id)}
+                              disabled={busy}
+                            >
+                              Ya, Hapus
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              onClick={() => setConfirmDeleteTxId(null)}
+                            >
+                              Batal
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="xs"
+                            onClick={() => setConfirmDeleteTxId(tx.id)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Hapus
+                          </Button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -216,6 +236,7 @@ export default function AdminTransaksiTab({
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredTransaksi.map((tx) => {
+                  const isAuto = Boolean(tx.autoKey);
                   const kk =
                     tx.tipe === "masuk" && tx.kepalaKeluargaId !== null
                       ? keluargaById.get(tx.kepalaKeluargaId)
@@ -230,9 +251,16 @@ export default function AdminTransaksiTab({
                         {tx.tanggal}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <Badge variant="sky" className="rounded-lg">
-                          {tx.kategori}
-                        </Badge>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Badge variant="sky" className="rounded-lg">
+                            {tx.kategori}
+                          </Badge>
+                          {isAuto && (
+                            <Badge variant="secondary" className="rounded-lg">
+                              Otomatis
+                            </Badge>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-800 font-medium">
                         <span>{tx.uraian}</span>
@@ -265,48 +293,59 @@ export default function AdminTransaksiTab({
                         {formatRupiah(tx.nominal)}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="warning"
-                            size="icon"
-                            onClick={() => onOpenEdit(tx)}
-                            title="Edit transaksi"
+                        {isAuto ? (
+                          <Badge
+                            variant="secondary"
+                            className="gap-1 py-1 text-[11px] text-slate-600"
+                            title="Dikelola otomatis dari pembayaran iuran warga"
                           >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
-                          {confirmDeleteTxId === tx.id ? (
-                            <div className="inline-flex items-center gap-1">
+                            <Lock className="w-3 h-3" />
+                            Otomatis
+                          </Badge>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              variant="warning"
+                              size="icon"
+                              onClick={() => onOpenEdit(tx)}
+                              title="Edit transaksi"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            {confirmDeleteTxId === tx.id ? (
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  size="xs"
+                                  onClick={() => handleConfirmDelete(tx.id)}
+                                  disabled={busy}
+                                >
+                                  Hapus
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="xs"
+                                  onClick={() => setConfirmDeleteTxId(null)}
+                                >
+                                  Batal
+                                </Button>
+                              </div>
+                            ) : (
                               <Button
                                 type="button"
                                 variant="destructive"
-                                size="xs"
-                                onClick={() => handleConfirmDelete(tx.id)}
-                                disabled={busy}
+                                size="icon"
+                                onClick={() => setConfirmDeleteTxId(tx.id)}
+                                title="Hapus transaksi"
                               >
-                                Hapus
+                                <Trash2 className="w-4 h-4" />
                               </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="xs"
-                                onClick={() => setConfirmDeleteTxId(null)}
-                              >
-                                Batal
-                              </Button>
-                            </div>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="icon"
-                              onClick={() => setConfirmDeleteTxId(tx.id)}
-                              title="Hapus transaksi"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          )}
-                        </div>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

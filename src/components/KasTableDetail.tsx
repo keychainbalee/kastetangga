@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,7 @@ export interface TransaksiItem {
   kepalaKeluargaText?: string | null;
   nominal: number;
   saldo: number;
+  isAuto?: boolean;
 }
 
 export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem[] }) {
@@ -375,13 +377,20 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
           <div className="sm:hidden space-y-3">
             {transaksiFiltered.map((item) => (
               <div key={item.id} className="bg-white p-4 rounded-xl border border-sky-100 shadow-xs space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <span className="text-slate-400 font-medium">{item.tanggalText}</span>
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                    item.tipe === "masuk" ? "bg-sky-50 text-sky-700 border border-sky-100" : "bg-rose-50 text-rose-700 border border-rose-100"
-                  }`}>
-                    {item.kategori}
-                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1">
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                      item.tipe === "masuk" ? "bg-sky-50 text-sky-700 border border-sky-100" : "bg-rose-50 text-rose-700 border border-rose-100"
+                    }`}>
+                      {item.kategori}
+                    </span>
+                    {item.isAuto && (
+                      <Badge variant="secondary" className="rounded text-[10px] py-0">
+                        Otomatis
+                      </Badge>
+                    )}
+                  </div>
                 </div>
                 <div className="font-semibold text-slate-800 text-sm">
                   {item.uraian}
@@ -423,11 +432,18 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
                   <tr key={item.id} className="hover:bg-sky-50/40 transition-colors">
                     <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">{item.tanggalText}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${
-                        item.tipe === "masuk" ? "bg-sky-50 text-sky-700 border border-sky-100" : "bg-rose-50 text-rose-700 border border-rose-100"
-                      }`}>
-                        {item.kategori}
-                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                          item.tipe === "masuk" ? "bg-sky-50 text-sky-700 border border-sky-100" : "bg-rose-50 text-rose-700 border border-rose-100"
+                        }`}>
+                          {item.kategori}
+                        </span>
+                        {item.isAuto && (
+                          <Badge variant="secondary" className="rounded text-[10px] py-0">
+                            Otomatis
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-800">
                       {item.uraian}

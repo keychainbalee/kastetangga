@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { pengaturanIuran } from "@/db/schema";
+import { kategoriKas, pengaturanIuran } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
+import {
+  ensureAlokasiColumns,
+  syncSemuaPotonganIuran,
+} from "@/lib/kepala-keluarga";
 import { validatePengaturanIuranInput } from "@/lib/validators";
 
 export async function PATCH(request: Request) {
@@ -11,36 +15,55 @@ export async function PATCH(request: Request) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
+    await ensureAlokasiColumns();
+
     const body = (await request.json()) as Record<string, unknown>;
     const validation = validatePengaturanIuranInput(body);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
-    const [existing] = await db
-      .select({ id: pengaturanIuran.id })
-      .from(pengaturanIuran)
-      .limit(1);
+    const saved = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: pengaturanIuran.id })
+        .from(pengaturanIuran)
+        .limit(1);
 
-    let saved;
-    if (existing) {
-      const [updated] = await db
-        .update(pengaturanIuran)
-        .set({
-          nominalPerBulan: validation.data.nominalPerBulan,
-          mulaiPeriodeBulan: validation.data.mulaiPeriodeBulan,
-          updatedAt: new Date().toISOString(),
-        })
-        .where(eq(pengaturanIuran.id, existing.id))
-        .returning();
-      saved = updated;
-    } else {
-      const [created] = await db
-        .insert(pengaturanIuran)
-        .values(validation.data)
-        .returning();
-      saved = created;
-    }
+      let result;
+      if (existing) {
+        const [updated] = await tx
+          .update(pengaturanIuran)
+          .set({
+            nominalPerBulan: validation.data!.nominalPerBulan,
+            alokasiRt: validation.data!.alokasiRt,
+            alokasiRukem: validation.data!.alokasiRukem,
+            alokasiRw: validation.data!.alokasiRw,
+            mulaiPeriodeBulan: validation.data!.mulaiPeriodeBulan,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(pengaturanIuran.id, existing.id))
+          .returning();
+        result = updated;
+      } else {
+        const [created] = await tx
+          .insert(pengaturanIuran)
+          .values(validation.data!)
+          .returning();
+        result = created;
+      }
+
+      await tx
+        .insert(kategoriKas)
+        .values([
+          { nama: "Alokasi Rukem", tipe: "keluar" },
+          { nama: "Alokasi RW", tipe: "keluar" },
+        ])
+        .onConflictDoNothing();
+
+      await syncSemuaPotonganIuran(tx);
+
+      return result;
+    });
 
     revalidateTag("kas-data", { expire: 0 });
     revalidatePath("/kas");

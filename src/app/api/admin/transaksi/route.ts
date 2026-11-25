@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { db } from "@/db";
-import { pembayaranIuran, transaksiKas } from "@/db/schema";
+import { kategoriKas, pembayaranIuran, transaksiKas } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
 import { formatBulanSingkat } from "@/lib/iuran";
 import {
+  ensureAlokasiColumns,
   findDuplicatePaidMonths,
+  getPengaturanIuran,
+  syncPotonganIuranBulanan,
   verifyKepalaKeluargaExists,
 } from "@/lib/kepala-keluarga";
 import { validateTransaksiInput } from "@/lib/validators";
@@ -15,6 +18,8 @@ export async function POST(request: Request) {
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
+    await ensureAlokasiColumns();
+
     const body = (await request.json()) as Record<string, unknown>;
     const validation = validateTransaksiInput(body);
     if (!validation.data) {
@@ -48,6 +53,11 @@ export async function POST(request: Request) {
       }
     }
 
+    const pengaturan =
+      kepalaKeluargaId !== null && bulanIuran.length > 0
+        ? await getPengaturanIuran()
+        : null;
+
     const created = await db.transaction(async (tx) => {
       const [insertedTx] = await tx
         .insert(transaksiKas)
@@ -61,14 +71,27 @@ export async function POST(request: Request) {
         })
         .returning();
 
-      if (kepalaKeluargaId !== null && bulanIuran.length > 0) {
+      if (kepalaKeluargaId !== null && bulanIuran.length > 0 && pengaturan) {
+        await tx
+          .insert(kategoriKas)
+          .values([
+            { nama: "Alokasi Rukem", tipe: "keluar" },
+            { nama: "Alokasi RW", tipe: "keluar" },
+          ])
+          .onConflictDoNothing();
+
         await tx.insert(pembayaranIuran).values(
           bulanIuran.map((bulan) => ({
             transaksiId: insertedTx.id,
             kepalaKeluargaId,
             bulan,
+            nominalRt: pengaturan.alokasiRt,
+            nominalRukem: pengaturan.alokasiRukem,
+            nominalRw: pengaturan.alokasiRw,
           }))
         );
+
+        await syncPotonganIuranBulanan(tx, [tanggal.slice(0, 7)]);
       }
 
       return insertedTx;

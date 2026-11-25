@@ -11,12 +11,17 @@ import type {
   KasIuranSummary,
 } from "@/components/kas/types";
 import { getCurrentYearMonth, hitungStatusIuranKeluarga } from "@/lib/iuran";
-import { getPengaturanIuran } from "@/lib/kepala-keluarga";
+import {
+  ensureAlokasiColumns,
+  getPengaturanIuran,
+} from "@/lib/kepala-keluarga";
 
 export const revalidate = 300;
 
 const getCachedKasPageData = unstable_cache(
   async () => {
+    await ensureAlokasiColumns();
+
     const [transaksiRows, keluargaRows, pembayaranRows, pengaturanIuran] =
       await Promise.all([
         db
@@ -27,6 +32,7 @@ const getCachedKasPageData = unstable_cache(
             kategori: transaksiKas.kategori,
             uraian: transaksiKas.uraian,
             nominal: transaksiKas.nominal,
+            autoKey: transaksiKas.autoKey,
             namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
             namaRumah: kepalaKeluarga.namaRumah,
             blok: kepalaKeluarga.blok,
@@ -55,6 +61,9 @@ const getCachedKasPageData = unstable_cache(
           .select({
             kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
             bulan: pembayaranIuran.bulan,
+            nominalRt: pembayaranIuran.nominalRt,
+            nominalRukem: pembayaranIuran.nominalRukem,
+            nominalRw: pembayaranIuran.nominalRw,
           })
           .from(pembayaranIuran)
           .orderBy(asc(pembayaranIuran.bulan)),
@@ -178,6 +187,7 @@ export default async function KasPage() {
       kepalaKeluargaText,
       nominal: row.nominal,
       saldo: runningSaldo,
+      isAuto: Boolean(row.autoKey),
     };
   });
 
@@ -210,7 +220,14 @@ export default async function KasPage() {
   // Hitung status iuran & tunggakan per KK dan rekap per Blok
   const currentYm = getCurrentYearMonth();
   const paidMonthsByKk = new Map<number, string[]>();
+  let akumulasiRt = 0;
+  let akumulasiRukem = 0;
+  let akumulasiRw = 0;
+
   for (const pay of pembayaranRows) {
+    akumulasiRt += pay.nominalRt;
+    akumulasiRukem += pay.nominalRukem;
+    akumulasiRw += pay.nominalRw;
     const list = paidMonthsByKk.get(pay.kepalaKeluargaId);
     if (list) {
       list.push(pay.bulan);
@@ -294,7 +311,14 @@ export default async function KasPage() {
     totalBulanTunggakan,
     totalNominalTunggakan,
     nominalPerBulan: pengaturanIuran.nominalPerBulan,
+    alokasiRt: pengaturanIuran.alokasiRt,
+    alokasiRukem: pengaturanIuran.alokasiRukem,
+    alokasiRw: pengaturanIuran.alokasiRw,
     mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
+    totalBulanTerbayar: pembayaranRows.length,
+    akumulasiRt,
+    akumulasiRukem,
+    akumulasiRw,
   };
 
   const rekapPerBlok: KasBlokRekap[] = Array.from(blokAccumulator.entries())

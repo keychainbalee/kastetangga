@@ -170,6 +170,21 @@ export default function KasTransparansiClient({
                 </div>
               </div>
             </div>
+
+            <div className="bg-white/90 border border-sky-100 rounded-xl px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs text-slate-600">
+              <span>
+                Skema Iuran Bulanan{" "}
+                <strong className="text-slate-900">
+                  {formatRupiah(iuranSummary.nominalPerBulan)}/KK
+                </strong>
+                :
+              </span>
+              <span className="font-semibold text-slate-800">
+                {formatRupiah(iuranSummary.alokasiRt)} Kas RT •{" "}
+                {formatRupiah(iuranSummary.alokasiRukem)} Rukem •{" "}
+                {formatRupiah(iuranSummary.alokasiRw)} RW
+              </span>
+            </div>
           </Card>
 
           {/* 2. Visualisasi Grafik */}

@@ -8,6 +8,7 @@ export interface AdminTransaksiRow {
   uraian: string;
   nominal: number;
   kepalaKeluargaId: number | null;
+  autoKey: string | null;
 }
 
 export interface AdminUserRow {

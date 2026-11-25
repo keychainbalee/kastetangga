@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { pembayaranIuran, transaksiKas } from "@/db/schema";
+import { kategoriKas, pembayaranIuran, transaksiKas } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
 import { formatBulanSingkat } from "@/lib/iuran";
 import {
+  ensureAlokasiColumns,
   findDuplicatePaidMonths,
+  getPengaturanIuran,
+  syncPotonganIuranBulanan,
   verifyKepalaKeluargaExists,
 } from "@/lib/kepala-keluarga";
 import { validateTransaksiInput } from "@/lib/validators";
@@ -26,10 +29,42 @@ export async function PATCH(
   const { id } = await context.params;
   const transaksiId = parseId(id);
   if (!transaksiId) {
-    return NextResponse.json({ error: "ID transaksi tidak valid." }, { status: 400 });
+    return NextResponse.json(
+      { error: "ID transaksi tidak valid." },
+      { status: 400 }
+    );
   }
 
   try {
+    await ensureAlokasiColumns();
+
+    const [existingTx] = await db
+      .select({
+        id: transaksiKas.id,
+        tanggal: transaksiKas.tanggal,
+        autoKey: transaksiKas.autoKey,
+      })
+      .from(transaksiKas)
+      .where(eq(transaksiKas.id, transaksiId))
+      .limit(1);
+
+    if (!existingTx) {
+      return NextResponse.json(
+        { error: "Transaksi tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    if (existingTx.autoKey) {
+      return NextResponse.json(
+        {
+          error:
+            "Transaksi potongan otomatis sistem tidak dapat diubah secara manual.",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
     const validation = validateTransaksiInput(body);
     if (!validation.data) {
@@ -64,7 +99,26 @@ export async function PATCH(
       }
     }
 
+    const pengaturan =
+      kepalaKeluargaId !== null && bulanIuran.length > 0
+        ? await getPengaturanIuran()
+        : null;
+
     const updated = await db.transaction(async (tx) => {
+      const oldPembayaranRows = await tx
+        .select({
+          bulan: pembayaranIuran.bulan,
+          nominalRt: pembayaranIuran.nominalRt,
+          nominalRukem: pembayaranIuran.nominalRukem,
+          nominalRw: pembayaranIuran.nominalRw,
+        })
+        .from(pembayaranIuran)
+        .where(eq(pembayaranIuran.transaksiId, transaksiId));
+
+      const oldSnapshotMap = new Map(
+        oldPembayaranRows.map((row) => [row.bulan, row])
+      );
+
       const [updatedTx] = await tx
         .update(transaksiKas)
         .set({
@@ -86,15 +140,34 @@ export async function PATCH(
         .delete(pembayaranIuran)
         .where(eq(pembayaranIuran.transaksiId, transaksiId));
 
-      if (kepalaKeluargaId !== null && bulanIuran.length > 0) {
+      if (kepalaKeluargaId !== null && bulanIuran.length > 0 && pengaturan) {
+        await tx
+          .insert(kategoriKas)
+          .values([
+            { nama: "Alokasi Rukem", tipe: "keluar" },
+            { nama: "Alokasi RW", tipe: "keluar" },
+          ])
+          .onConflictDoNothing();
+
         await tx.insert(pembayaranIuran).values(
-          bulanIuran.map((bulan) => ({
-            transaksiId,
-            kepalaKeluargaId,
-            bulan,
-          }))
+          bulanIuran.map((bulan) => {
+            const prev = oldSnapshotMap.get(bulan);
+            return {
+              transaksiId,
+              kepalaKeluargaId,
+              bulan,
+              nominalRt: prev?.nominalRt ?? pengaturan.alokasiRt,
+              nominalRukem: prev?.nominalRukem ?? pengaturan.alokasiRukem,
+              nominalRw: prev?.nominalRw ?? pengaturan.alokasiRw,
+            };
+          })
         );
       }
+
+      await syncPotonganIuranBulanan(tx, [
+        existingTx.tanggal.slice(0, 7),
+        tanggal.slice(0, 7),
+      ]);
 
       return updatedTx;
     });
@@ -130,21 +203,53 @@ export async function DELETE(
   const { id } = await context.params;
   const transaksiId = parseId(id);
   if (!transaksiId) {
-    return NextResponse.json({ error: "ID transaksi tidak valid." }, { status: 400 });
+    return NextResponse.json(
+      { error: "ID transaksi tidak valid." },
+      { status: 400 }
+    );
   }
 
   try {
-    const [deleted] = await db
-      .delete(transaksiKas)
-      .where(eq(transaksiKas.id, transaksiId))
-      .returning();
+    await ensureAlokasiColumns();
 
-    if (!deleted) {
+    const [existingTx] = await db
+      .select({
+        id: transaksiKas.id,
+        tanggal: transaksiKas.tanggal,
+        autoKey: transaksiKas.autoKey,
+      })
+      .from(transaksiKas)
+      .where(eq(transaksiKas.id, transaksiId))
+      .limit(1);
+
+    if (!existingTx) {
       return NextResponse.json(
         { error: "Transaksi tidak ditemukan." },
         { status: 404 }
       );
     }
+
+    if (existingTx.autoKey) {
+      return NextResponse.json(
+        {
+          error:
+            "Transaksi potongan otomatis sistem tidak dapat dihapus secara manual.",
+        },
+        { status: 403 }
+      );
+    }
+
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(pembayaranIuran)
+        .where(eq(pembayaranIuran.transaksiId, transaksiId));
+
+      await tx
+        .delete(transaksiKas)
+        .where(eq(transaksiKas.id, transaksiId));
+
+      await syncPotonganIuranBulanan(tx, [existingTx.tanggal.slice(0, 7)]);
+    });
 
     revalidateTag("kas-data", { expire: 0 });
     revalidatePath("/kas");
