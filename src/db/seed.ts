@@ -6,6 +6,7 @@ import {
   kepalaKeluarga,
   pembayaranIuran,
   pengaturanIuran,
+  setoranWajib,
   transaksiKas,
   users,
 } from "./schema";
@@ -54,8 +55,9 @@ async function main() {
 
     if (isReset) {
       console.log(
-        "Menghapus data lama di tabel pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
+        "Menghapus data lama di tabel setoran_wajib, pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
       );
+      await db.delete(setoranWajib);
       await db.delete(pembayaranIuran);
       await db.delete(transaksiKas);
       await db.delete(kategoriKas);
@@ -435,6 +437,63 @@ async function main() {
       console.log(
         `Berhasil mengisi transaksi kas, ${totalBulanIuranSeeded} bulan pembayaran_iuran, dan ${sortedYms.length * 2} baris potongan otomatis Rukem & RW!`
       );
+
+      // 5d. Seed contoh status penyetoran fisik wajib (Sudah Disetor, Ada Susulan, & Belum Disetor)
+      const prev2Acc = monthlyDeductionMap.get(prev2Ym);
+      const prev1Acc = monthlyDeductionMap.get(prev1Ym);
+      const seedSetoranRows = [];
+
+      if (prev2Acc) {
+        seedSetoranRows.push(
+          {
+            bulan: prev2Ym,
+            tujuan: "rukem" as const,
+            nominalDisetor: prev2Acc.totalRukem,
+            tanggalSetor: `${prev2Ym}-28`,
+            penerima: "Bpk. H. Sulaiman (Pengurus Rukem)",
+            catatan: "Setoran lunas bulan berjalan",
+          },
+          {
+            bulan: prev2Ym,
+            tujuan: "rw" as const,
+            nominalDisetor: prev2Acc.totalRw,
+            tanggalSetor: `${prev2Ym}-28`,
+            penerima: "Ibu Rina (Bendahara RW 02)",
+            catatan: "Setoran kas RW via transfer",
+          }
+        );
+      }
+
+      if (prev1Acc) {
+        seedSetoranRows.push(
+          {
+            bulan: prev1Ym,
+            tujuan: "rukem" as const,
+            nominalDisetor: prev1Acc.totalRukem,
+            tanggalSetor: `${prev1Ym}-27`,
+            penerima: "Bpk. H. Sulaiman (Pengurus Rukem)",
+            catatan: "Diserahkan tunai saat rapat RT",
+          },
+          {
+            bulan: prev1Ym,
+            tujuan: "rw" as const,
+            nominalDisetor: Math.max(
+              DEFAULT_ALOKASI_RW,
+              prev1Acc.totalRw - DEFAULT_ALOKASI_RW
+            ),
+            tanggalSetor: `${prev1Ym}-20`,
+            penerima: "Ibu Rina (Bendahara RW 02)",
+            catatan: "Setoran tahap 1 (sebelum pembayaran susulan)",
+          }
+        );
+      }
+
+      if (seedSetoranRows.length > 0) {
+        await db.insert(setoranWajib).values(seedSetoranRows);
+        console.log(
+          `Berhasil mengisi ${seedSetoranRows.length} contoh catatan penyetoran wajib Rukem & RW.`
+        );
+      }
     }
   } finally {
     // Selalu tutup koneksi dengan rapi

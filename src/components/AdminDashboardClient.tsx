@@ -9,6 +9,7 @@ import {
   ArrowUpCircle,
   CalendarClock,
   ExternalLink,
+  HandCoins,
   Home,
   LogOut,
   Settings,
@@ -34,10 +35,14 @@ import AlertNotification, {
 import SystemDateTimeBadge from "@/components/SystemDateTimeBadge";
 import type { PembayaranIuranItem } from "@/components/AdminIuranTab";
 import {
+  formatBulanLengkap,
   formatBulanSingkat,
   getCurrentYearMonth,
+  hitungRekapSetoranWajibBulanan,
   hitungStatusIuranKeluarga,
   type PengaturanAlokasiIuran,
+  type SetoranTujuanType,
+  type SetoranWajibItem,
 } from "@/lib/iuran";
 import {
   formatRupiah,
@@ -64,6 +69,10 @@ const AdminIuranTab = dynamic(() => import("@/components/AdminIuranTab"), {
 });
 const AdminPengaturanIuranTab = dynamic(
   () => import("@/components/admin/AdminPengaturanIuranTab"),
+  { loading: TabSkeleton }
+);
+const AdminSetoranWajibTab = dynamic(
+  () => import("@/components/admin/AdminSetoranWajibTab"),
   { loading: TabSkeleton }
 );
 const AdminKeluargaTab = dynamic(
@@ -102,6 +111,7 @@ export default function AdminDashboardClient({
   kategoriList,
   keluargaList,
   pembayaranIuranList,
+  setoranWajibList,
   pengaturanIuran,
 }: {
   currentUser: SessionUser;
@@ -110,12 +120,14 @@ export default function AdminDashboardClient({
   kategoriList: AdminKategoriRow[];
   keluargaList: AdminKeluargaRow[];
   pembayaranIuranList: PembayaranIuranItem[];
+  setoranWajibList: SetoranWajibItem[];
   pengaturanIuran: PengaturanAlokasiIuran;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
     | "transaksi"
     | "iuran"
+    | "setoran_wajib"
     | "pengaturan_iuran"
     | "keluarga"
     | "kategori"
@@ -229,6 +241,35 @@ export default function AdminDashboardClient({
     }
     return count;
   }, [keluargaList, pembayaranIuranList, pengaturanIuran, currentYm]);
+
+  const rekapSetoranList = useMemo(
+    () =>
+      hitungRekapSetoranWajibBulanan({
+        keluargaList,
+        transaksiList,
+        pembayaranList: pembayaranIuranList,
+        setoranList: setoranWajibList,
+        pengaturanIuran,
+        currentYm,
+      }),
+    [
+      keluargaList,
+      transaksiList,
+      pembayaranIuranList,
+      setoranWajibList,
+      pengaturanIuran,
+      currentYm,
+    ]
+  );
+
+  const setoranPendingCount = useMemo(() => {
+    let count = 0;
+    for (const item of rekapSetoranList) {
+      if (item.rukem.sisaBelumDisetor > 0) count += 1;
+      if (item.rw.sisaBelumDisetor > 0) count += 1;
+    }
+    return count;
+  }, [rekapSetoranList]);
 
   const alreadyPaidInOtherTx = useMemo(() => {
     const set = new Set<string>();
@@ -558,6 +599,77 @@ export default function AdminDashboardClient({
       showAlert(
         "error",
         "Terjadi kesalahan jaringan saat menyimpan pengaturan iuran."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveSetoranWajib = async (payload: {
+    bulan: string;
+    tujuan: SetoranTujuanType;
+    nominalDisetor: number;
+    tanggalSetor: string;
+    penerima: string;
+    catatan: string;
+  }): Promise<boolean> => {
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch("/api/admin/setoran-wajib", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal menyimpan status penyetoran.");
+        return false;
+      }
+      const labelTujuan = payload.tujuan === "rukem" ? "Rukem" : "Kas RW";
+      showAlert(
+        "add",
+        `Setoran ${labelTujuan} periode ${formatBulanLengkap(payload.bulan)} (${formatRupiah(payload.nominalDisetor)}) berhasil dicatat.`
+      );
+      router.refresh();
+      return true;
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat menyimpan status penyetoran."
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCancelSetoranWajib = async (
+    bulan: string,
+    tujuan: SetoranTujuanType
+  ) => {
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch(
+        `/api/admin/setoran-wajib?bulan=${encodeURIComponent(bulan)}&tujuan=${encodeURIComponent(tujuan)}`,
+        { method: "DELETE" }
+      );
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal membatalkan status setoran.");
+        return;
+      }
+      const labelTujuan = tujuan === "rukem" ? "Rukem" : "Kas RW";
+      showAlert(
+        "delete",
+        `Status setoran ${labelTujuan} periode ${formatBulanLengkap(bulan)} dikembalikan ke Belum Disetor.`
+      );
+      router.refresh();
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat membatalkan status setoran."
       );
     } finally {
       setBusy(false);
@@ -1001,6 +1113,32 @@ export default function AdminDashboardClient({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "setoran_wajib"}
+            onClick={() => setActiveTab("setoran_wajib")}
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+              activeTab === "setoran_wajib"
+                ? "bg-sky-500 text-white shadow-xs"
+                : "bg-white hover:bg-sky-50 text-slate-600 border border-slate-200"
+            }`}
+          >
+            <HandCoins className="w-4 h-4 shrink-0" />
+            <span>Setoran Rukem & RW</span>
+            {setoranPendingCount > 0 && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                  activeTab === "setoran_wajib"
+                    ? "bg-white text-amber-600"
+                    : "bg-amber-500 text-white"
+                }`}
+              >
+                {setoranPendingCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "pengaturan_iuran"}
             onClick={() => setActiveTab("pengaturan_iuran")}
             className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
@@ -1080,6 +1218,16 @@ export default function AdminDashboardClient({
             currentYm={currentYm}
             onOpenPengaturan={() => setActiveTab("pengaturan_iuran")}
             onBayarCepat={handleBayarCepat}
+          />
+        )}
+
+        {activeTab === "setoran_wajib" && (
+          <AdminSetoranWajibTab
+            rekapList={rekapSetoranList}
+            pengaturanIuran={pengaturanIuran}
+            busy={busy}
+            onSaveSetoran={handleSaveSetoranWajib}
+            onCancelSetoran={handleCancelSetoranWajib}
           />
         )}
 

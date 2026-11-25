@@ -77,5 +77,26 @@ export const kategoriKas = sqliteTable(
   (table) => [uniqueIndex("kategori_nama_tipe_idx").on(table.nama, table.tipe)]
 );
 
+export const setoranWajib = sqliteTable(
+  "setoran_wajib",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    bulan: text("bulan").notNull(), // Format: YYYY-MM
+    tujuan: text("tujuan", { enum: ["rukem", "rw"] }).notNull(),
+    nominalDisetor: integer("nominal_disetor").notNull(),
+    tanggalSetor: text("tanggal_setor").notNull(), // Format: YYYY-MM-DD
+    penerima: text("penerima"),
+    catatan: text("catatan"),
+    updatedAt: text("updated_at").$defaultFn(nowIso),
+  },
+  (table) => [
+    uniqueIndex("setoran_wajib_bulan_tujuan_idx").on(
+      table.bulan,
+      table.tujuan
+    ),
+  ]
+);
+
 export type UserRole = "admin" | "user";
 export type TransaksiTipe = "masuk" | "keluar";
+export type SetoranTujuan = "rukem" | "rw";

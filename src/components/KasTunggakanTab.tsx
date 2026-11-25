@@ -6,6 +6,7 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  HandCoins,
   Layers,
   Percent,
   Search,
@@ -15,18 +16,24 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { formatBulanSingkat } from "@/lib/iuran";
+import {
+  formatBulanLengkap,
+  formatBulanSingkat,
+  type SetoranPosDetail,
+} from "@/lib/iuran";
 import {
   formatRupiah,
   type KasBlokRekap,
   type KasIuranKeluargaItem,
   type KasIuranSummary,
+  type KasSetoranBulananItem,
 } from "./kas/types";
 
 interface KasTunggakanTabProps {
   statusList: KasIuranKeluargaItem[];
   summary: KasIuranSummary;
   rekapPerBlok: KasBlokRekap[];
+  rekapSetoranList: KasSetoranBulananItem[];
   currentYm: string;
 }
 
@@ -34,6 +41,7 @@ export default function KasTunggakanTab({
   statusList,
   summary,
   rekapPerBlok,
+  rekapSetoranList,
   currentYm,
 }: KasTunggakanTabProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,6 +49,91 @@ export default function KasTunggakanTab({
     "semua" | "menunggak" | "lunas"
   >("semua");
   const [filterBlok, setFilterBlok] = useState("semua");
+  const [filterTahunSetoran, setFilterTahunSetoran] = useState("semua");
+
+  const tahunSetoranOptions = useMemo(() => {
+    const years = new Set<string>();
+    for (const item of rekapSetoranList) {
+      years.add(item.bulan.slice(0, 4));
+    }
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [rekapSetoranList]);
+
+  const filteredSetoranList = useMemo(() => {
+    if (filterTahunSetoran === "semua") return rekapSetoranList;
+    return rekapSetoranList.filter((item) =>
+      item.bulan.startsWith(`${filterTahunSetoran}-`)
+    );
+  }, [rekapSetoranList, filterTahunSetoran]);
+
+  const renderPublicSetoranPos = (label: string, pos: SetoranPosDetail) => {
+    const pct =
+      pos.targetNominal > 0
+        ? Math.min(100, Math.round((pos.realisasiNominal / pos.targetNominal) * 100))
+        : pos.realisasiNominal > 0
+          ? 100
+          : 0;
+
+    return (
+      <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+            {label}
+          </span>
+          {pos.status === "sudah_disetor" && (
+            <Badge variant="success">Sudah Disetor</Badge>
+          )}
+          {pos.status === "belum_disetor" && (
+            <Badge variant="destructive">Belum Disetor</Badge>
+          )}
+          {pos.status === "ada_susulan" && (
+            <Badge variant="warning">
+              Susulan +{formatRupiah(pos.sisaBelumDisetor)}
+            </Badge>
+          )}
+          {pos.status === "lebih_catat" && (
+            <Badge variant="warning">Penyesuaian</Badge>
+          )}
+          {pos.status === "kosong" && (
+            <Badge variant="secondary">Belum Ada Iuran</Badge>
+          )}
+        </div>
+
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-base font-black text-slate-900">
+            {formatRupiah(pos.realisasiNominal)}
+          </span>
+          <span className="text-[11px] text-slate-500">
+            Target: <strong className="text-slate-700">{formatRupiah(pos.targetNominal)}</strong> ({pct}%)
+          </span>
+        </div>
+
+        <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
+          <div
+            className={`h-full rounded-full ${
+              pos.status === "sudah_disetor"
+                ? "bg-emerald-500"
+                : pos.tujuan === "rukem"
+                  ? "bg-rose-500"
+                  : "bg-amber-500"
+            }`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        {pos.setoranId !== null ? (
+          <p className="text-[11px] text-slate-600">
+            Disetor <strong>{formatRupiah(pos.nominalDisetor)}</strong> ({pos.tanggalSetor})
+            {pos.penerima ? ` ke ${pos.penerima}` : ""}
+          </p>
+        ) : pos.selisihTarget > 0 ? (
+          <p className="text-[11px] text-slate-500">
+            Selisih belum terkumpul: {formatRupiah(pos.selisihTarget)}
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   const filteredList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -188,6 +281,73 @@ export default function KasTunggakanTab({
           </div>
         </div>
       </Card>
+
+      {/* 1c. Rekap Penyaluran Wajib Rukem & RW per Bulan (Read-Only Publik) */}
+      {rekapSetoranList.length > 0 && (
+        <Card className="p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start sm:items-center gap-2 text-slate-900">
+              <HandCoins className="w-4 h-4 text-sky-600 shrink-0 mt-0.5 sm:mt-0" />
+              <div>
+                <h2 className="text-sm sm:text-base font-bold">
+                  Rekap Penyaluran Wajib Rukem & RW per Bulan
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Perbandingan realisasi terkumpul terhadap target KK serta status penyetoran ke pengurus Rukem & RW.
+                </p>
+              </div>
+            </div>
+
+            {tahunSetoranOptions.length > 1 && (
+              <Select
+                aria-label="Filter tahun rekap setoran"
+                value={filterTahunSetoran}
+                onChange={(e) => setFilterTahunSetoran(e.target.value)}
+                className="w-auto font-semibold text-slate-700 text-xs"
+              >
+                <option value="semua">Semua Tahun</option>
+                {tahunSetoranOptions.map((thn) => (
+                  <option key={thn} value={thn}>
+                    Tahun {thn}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+
+          <div className="space-y-3">
+            {filteredSetoranList.map((item) => (
+              <div
+                key={item.bulan}
+                className="border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3 bg-white"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      {formatBulanLengkap(item.bulan)}
+                    </h3>
+                    <span className="text-xs text-slate-500">
+                      {item.jumlahBulanIuranMasuk} bln iuran masuk • Target{" "}
+                      {item.jumlahKkTarget} KK
+                    </span>
+                  </div>
+                  <Badge variant="sky">
+                    Total Realisasi:{" "}
+                    {formatRupiah(
+                      item.rukem.realisasiNominal + item.rw.realisasiNominal
+                    )}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {renderPublicSetoranPos("Alokasi Rukem", item.rukem)}
+                  {renderPublicSetoranPos("Alokasi Kas RW", item.rw)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* 2. Rekap Kepatuhan per Blok (Klik untuk Filter Cepat) */}
       {rekapPerBlok.length > 0 && (

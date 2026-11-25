@@ -117,6 +117,24 @@ export async function ensureAlokasiColumns(): Promise<void> {
       }
     }
 
+    await db.run(
+      sql.raw(`CREATE TABLE IF NOT EXISTS setoran_wajib (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        bulan text NOT NULL,
+        tujuan text NOT NULL,
+        nominal_disetor integer NOT NULL,
+        tanggal_setor text NOT NULL,
+        penerima text,
+        catatan text,
+        updated_at text
+      )`)
+    );
+    await db.run(
+      sql.raw(
+        `CREATE UNIQUE INDEX IF NOT EXISTS setoran_wajib_bulan_tujuan_idx ON setoran_wajib (bulan, tujuan)`
+      )
+    );
+
     alokasiSchemaReady = true;
   })().catch((err) => {
     alokasiSchemaPromise = null;

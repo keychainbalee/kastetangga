@@ -16,6 +16,7 @@ import {
   type KasBlokRekap,
   type KasIuranKeluargaItem,
   type KasIuranSummary,
+  type KasSetoranBulananItem,
 } from "@/components/kas/types";
 
 const KasTunggakanTab = dynamic(
@@ -42,6 +43,7 @@ interface KasTransparansiClientProps {
   statusIuranList: KasIuranKeluargaItem[];
   iuranSummary: KasIuranSummary;
   rekapPerBlok: KasBlokRekap[];
+  rekapSetoranList: KasSetoranBulananItem[];
   currentYm: string;
 }
 
@@ -56,6 +58,7 @@ export default function KasTransparansiClient({
   statusIuranList,
   iuranSummary,
   rekapPerBlok,
+  rekapSetoranList,
   currentYm,
 }: KasTransparansiClientProps) {
   const [activeTab, setActiveTab] = useState<"arus_kas" | "tunggakan">(
@@ -202,6 +205,7 @@ export default function KasTransparansiClient({
           statusList={statusIuranList}
           summary={iuranSummary}
           rekapPerBlok={rekapPerBlok}
+          rekapSetoranList={rekapSetoranList}
           currentYm={currentYm}
         />
       )}

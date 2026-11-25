@@ -1,0 +1,114 @@
+import { NextResponse } from "next/server";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { setoranWajib } from "@/db/schema";
+import { requireAdminApi } from "@/lib/auth";
+import { isValidBulan } from "@/lib/iuran";
+import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
+import { validateSetoranWajibInput } from "@/lib/validators";
+
+export async function PUT(request: Request) {
+  const auth = await requireAdminApi();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  try {
+    await ensureAlokasiColumns();
+
+    const body = (await request.json()) as Record<string, unknown>;
+    const validation = validateSetoranWajibInput(body);
+    if (!validation.data) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+
+    const { bulan, tujuan, nominalDisetor, tanggalSetor, penerima, catatan } =
+      validation.data;
+
+    const [existing] = await db
+      .select({ id: setoranWajib.id })
+      .from(setoranWajib)
+      .where(
+        and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
+      )
+      .limit(1);
+
+    let saved;
+    if (existing) {
+      const [updated] = await db
+        .update(setoranWajib)
+        .set({
+          nominalDisetor,
+          tanggalSetor,
+          penerima,
+          catatan,
+          updatedAt: new Date().toISOString(),
+        })
+        .where(eq(setoranWajib.id, existing.id))
+        .returning();
+      saved = updated;
+    } else {
+      const [created] = await db
+        .insert(setoranWajib)
+        .values({
+          bulan,
+          tujuan,
+          nominalDisetor,
+          tanggalSetor,
+          penerima,
+          catatan,
+        })
+        .returning();
+      saved = created;
+    }
+
+    revalidateTag("kas-data", { expire: 0 });
+    revalidatePath("/kas");
+    revalidatePath("/admin");
+
+    return NextResponse.json({ data: saved });
+  } catch (err) {
+    console.error("Gagal menyimpan status setoran wajib:", err);
+    return NextResponse.json(
+      { error: "Terjadi kesalahan saat menyimpan data penyetoran." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  const auth = await requireAdminApi();
+  if (auth.errorResponse) return auth.errorResponse;
+
+  try {
+    await ensureAlokasiColumns();
+
+    const url = new URL(request.url);
+    const bulan = (url.searchParams.get("bulan") ?? "").trim();
+    const tujuan = url.searchParams.get("tujuan");
+
+    if (!isValidBulan(bulan) || (tujuan !== "rukem" && tujuan !== "rw")) {
+      return NextResponse.json(
+        { error: "Parameter bulan atau tujuan setoran tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    await db
+      .delete(setoranWajib)
+      .where(
+        and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
+      );
+
+    revalidateTag("kas-data", { expire: 0 });
+    revalidatePath("/kas");
+    revalidatePath("/admin");
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Gagal membatalkan status setoran wajib:", err);
+    return NextResponse.json(
+      { error: "Terjadi kesalahan saat membatalkan status penyetoran." },
+      { status: 500 }
+    );
+  }
+}

@@ -217,3 +217,60 @@ export function validatePengaturanIuranInput(body: Record<string, unknown>): {
     },
   };
 }
+
+export interface SetoranWajibPayload {
+  bulan: string;
+  tujuan: "rukem" | "rw";
+  nominalDisetor: number;
+  tanggalSetor: string;
+  penerima: string | null;
+  catatan: string | null;
+}
+
+/**
+ * Memvalidasi input pencatatan penyetoran fisik wajib bulanan ke Rukem atau RW.
+ */
+export function validateSetoranWajibInput(body: Record<string, unknown>): {
+  data?: SetoranWajibPayload;
+  error?: string;
+} {
+  const bulan = typeof body.bulan === "string" ? body.bulan.trim() : "";
+  const tujuan = body.tujuan;
+  const nominalDisetor = Number(body.nominalDisetor);
+  const tanggalSetor =
+    typeof body.tanggalSetor === "string" ? body.tanggalSetor.trim() : "";
+  const rawPenerima =
+    typeof body.penerima === "string" ? body.penerima.trim() : "";
+  const rawCatatan =
+    typeof body.catatan === "string" ? body.catatan.trim() : "";
+
+  if (!isValidBulan(bulan)) {
+    return { error: "Format bulan setoran tidak valid (gunakan YYYY-MM)." };
+  }
+  if (tujuan !== "rukem" && tujuan !== "rw") {
+    return { error: "Tujuan setoran harus 'rukem' atau 'rw'." };
+  }
+  if (!Number.isInteger(nominalDisetor) || nominalDisetor <= 0) {
+    return { error: "Nominal yang disetor harus angka bulat positif." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggalSetor)) {
+    return { error: "Format tanggal setor tidak valid (gunakan YYYY-MM-DD)." };
+  }
+  if (rawPenerima.length > 100) {
+    return { error: "Nama penerima maksimal 100 karakter." };
+  }
+  if (rawCatatan.length > 200) {
+    return { error: "Catatan penyetoran maksimal 200 karakter." };
+  }
+
+  return {
+    data: {
+      bulan,
+      tujuan,
+      nominalDisetor,
+      tanggalSetor,
+      penerima: rawPenerima || null,
+      catatan: rawCatatan || null,
+    },
+  };
+}

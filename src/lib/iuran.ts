@@ -135,3 +135,262 @@ export function hitungStatusIuranKeluarga(
     status,
   };
 }
+
+export type SetoranTujuanType = "rukem" | "rw";
+
+export interface SetoranWajibItem {
+  id: number;
+  bulan: string;
+  tujuan: SetoranTujuanType;
+  nominalDisetor: number;
+  tanggalSetor: string;
+  penerima: string | null;
+  catatan: string | null;
+}
+
+export type SetoranPosStatus =
+  | "kosong"
+  | "belum_disetor"
+  | "ada_susulan"
+  | "sudah_disetor"
+  | "lebih_catat";
+
+export interface SetoranPosDetail {
+  tujuan: SetoranTujuanType;
+  targetNominal: number;
+  realisasiNominal: number;
+  selisihTarget: number;
+  nominalDisetor: number;
+  sisaBelumDisetor: number;
+  status: SetoranPosStatus;
+  tanggalSetor: string | null;
+  penerima: string | null;
+  catatan: string | null;
+  setoranId: number | null;
+}
+
+export interface KontribusiKkBulanan {
+  transaksiId: number;
+  tanggal: string;
+  kepalaKeluargaId: number;
+  namaKepalaKeluarga: string;
+  blok: string;
+  namaRumah: string;
+  jumlahBulan: number;
+  bulanIuran: string[];
+  nominalRukem: number;
+  nominalRw: number;
+}
+
+export interface RekapSetoranBulananItem {
+  bulan: string;
+  jumlahKkTarget: number;
+  jumlahBulanIuranMasuk: number;
+  rukem: SetoranPosDetail;
+  rw: SetoranPosDetail;
+  kontribusiList: KontribusiKkBulanan[];
+}
+
+function buildSetoranPosDetail(
+  tujuan: SetoranTujuanType,
+  targetNominal: number,
+  realisasiNominal: number,
+  setoran: SetoranWajibItem | undefined
+): SetoranPosDetail {
+  const nominalDisetor = setoran?.nominalDisetor ?? 0;
+  const selisihTarget = Math.max(0, targetNominal - realisasiNominal);
+
+  let status: SetoranPosStatus;
+  let sisaBelumDisetor = 0;
+
+  if (realisasiNominal === 0 && !setoran) {
+    status = "kosong";
+  } else if (!setoran) {
+    status = "belum_disetor";
+    sisaBelumDisetor = realisasiNominal;
+  } else if (realisasiNominal > nominalDisetor) {
+    status = "ada_susulan";
+    sisaBelumDisetor = realisasiNominal - nominalDisetor;
+  } else if (realisasiNominal < nominalDisetor) {
+    status = "lebih_catat";
+    sisaBelumDisetor = 0;
+  } else {
+    status = "sudah_disetor";
+  }
+
+  return {
+    tujuan,
+    targetNominal,
+    realisasiNominal,
+    selisihTarget,
+    nominalDisetor,
+    sisaBelumDisetor,
+    status,
+    tanggalSetor: setoran?.tanggalSetor ?? null,
+    penerima: setoran?.penerima ?? null,
+    catatan: setoran?.catatan ?? null,
+    setoranId: setoran?.id ?? null,
+  };
+}
+
+export function hitungRekapSetoranWajibBulanan(params: {
+  keluargaList: Array<{
+    id: number;
+    namaKepalaKeluarga: string;
+    namaRumah: string;
+    blok: string;
+    mulaiIuranBulan: string;
+  }>;
+  transaksiList: Array<{
+    id: number;
+    tanggal: string;
+    tipe: "masuk" | "keluar";
+  }>;
+  pembayaranList: Array<{
+    transaksiId: number;
+    kepalaKeluargaId: number;
+    bulan: string;
+    nominalRukem: number;
+    nominalRw: number;
+  }>;
+  setoranList: SetoranWajibItem[];
+  pengaturanIuran: PengaturanAlokasiIuran;
+  currentYm: string;
+}): RekapSetoranBulananItem[] {
+  const {
+    keluargaList,
+    transaksiList,
+    pembayaranList,
+    setoranList,
+    pengaturanIuran,
+    currentYm,
+  } = params;
+
+  const kkById = new Map(keluargaList.map((kk) => [kk.id, kk]));
+  const txById = new Map(transaksiList.map((tx) => [tx.id, tx]));
+  const setoranMap = new Map<string, SetoranWajibItem>();
+  for (const s of setoranList) {
+    setoranMap.set(`${s.bulan}:${s.tujuan}`, s);
+  }
+
+  // Kumpulkan batas bulan awal & akhir yang relevan
+  let minYm = isValidBulan(pengaturanIuran.mulaiPeriodeBulan)
+    ? pengaturanIuran.mulaiPeriodeBulan
+    : currentYm;
+  let maxYm = currentYm;
+
+  for (const kk of keluargaList) {
+    if (isValidBulan(kk.mulaiIuranBulan) && kk.mulaiIuranBulan < minYm) {
+      minYm = kk.mulaiIuranBulan;
+    }
+  }
+  for (const s of setoranList) {
+    if (isValidBulan(s.bulan)) {
+      if (s.bulan < minYm) minYm = s.bulan;
+      if (s.bulan > maxYm) maxYm = s.bulan;
+    }
+  }
+
+  // Kelompokkan realisasi pembayaran iuran berdasarkan bulan transaksi uang diterima (YYYY-MM)
+  const monthlyPayments = new Map<
+    string,
+    {
+      jumlahBulan: number;
+      realisasiRukem: number;
+      realisasiRw: number;
+      byTx: Map<number, KontribusiKkBulanan>;
+    }
+  >();
+
+  for (const pay of pembayaranList) {
+    const tx = txById.get(pay.transaksiId);
+    if (!tx || tx.tipe !== "masuk") continue;
+    const txYm = tx.tanggal.slice(0, 7);
+    if (!isValidBulan(txYm)) continue;
+
+    if (txYm < minYm) minYm = txYm;
+    if (txYm > maxYm) maxYm = txYm;
+
+    let bucket = monthlyPayments.get(txYm);
+    if (!bucket) {
+      bucket = {
+        jumlahBulan: 0,
+        realisasiRukem: 0,
+        realisasiRw: 0,
+        byTx: new Map(),
+      };
+      monthlyPayments.set(txYm, bucket);
+    }
+
+    bucket.jumlahBulan += 1;
+    bucket.realisasiRukem += pay.nominalRukem;
+    bucket.realisasiRw += pay.nominalRw;
+
+    const existingContrib = bucket.byTx.get(tx.id);
+    if (existingContrib) {
+      existingContrib.jumlahBulan += 1;
+      existingContrib.bulanIuran.push(pay.bulan);
+      existingContrib.nominalRukem += pay.nominalRukem;
+      existingContrib.nominalRw += pay.nominalRw;
+    } else {
+      const kk = kkById.get(pay.kepalaKeluargaId);
+      bucket.byTx.set(tx.id, {
+        transaksiId: tx.id,
+        tanggal: tx.tanggal,
+        kepalaKeluargaId: pay.kepalaKeluargaId,
+        namaKepalaKeluarga: kk?.namaKepalaKeluarga ?? "Kepala Keluarga",
+        blok: kk?.blok ?? "-",
+        namaRumah: kk?.namaRumah ?? "-",
+        jumlahBulan: 1,
+        bulanIuran: [pay.bulan],
+        nominalRukem: pay.nominalRukem,
+        nominalRw: pay.nominalRw,
+      });
+    }
+  }
+
+  const allMonths = generateMonthRange(minYm, maxYm).reverse();
+
+  return allMonths.map((ym) => {
+    const jumlahKkTarget = keluargaList.filter((kk) => {
+      const mulai = isValidBulan(kk.mulaiIuranBulan)
+        ? kk.mulaiIuranBulan
+        : pengaturanIuran.mulaiPeriodeBulan;
+      return mulai <= ym;
+    }).length;
+
+    const targetRukem = jumlahKkTarget * pengaturanIuran.alokasiRukem;
+    const targetRw = jumlahKkTarget * pengaturanIuran.alokasiRw;
+
+    const bucket = monthlyPayments.get(ym);
+    const realisasiRukem = bucket?.realisasiRukem ?? 0;
+    const realisasiRw = bucket?.realisasiRw ?? 0;
+    const kontribusiList = bucket
+      ? Array.from(bucket.byTx.values())
+          .map((item) => ({
+            ...item,
+            bulanIuran: [...item.bulanIuran].sort(),
+          }))
+          .sort((a, b) => b.tanggal.localeCompare(a.tanggal))
+      : [];
+
+    return {
+      bulan: ym,
+      jumlahKkTarget,
+      jumlahBulanIuranMasuk: bucket?.jumlahBulan ?? 0,
+      rukem: buildSetoranPosDetail(
+        "rukem",
+        targetRukem,
+        realisasiRukem,
+        setoranMap.get(`${ym}:rukem`)
+      ),
+      rw: buildSetoranPosDetail(
+        "rw",
+        targetRw,
+        realisasiRw,
+        setoranMap.get(`${ym}:rw`)
+      ),
+      kontribusiList,
+    };
+  });
+}

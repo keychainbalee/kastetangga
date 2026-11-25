@@ -1,3 +1,5 @@
+import type { SetoranPosDetail } from "@/lib/iuran";
+
 export interface KasIuranKeluargaItem {
   id: number;
   namaKepalaKeluarga: string;
@@ -35,6 +37,14 @@ export interface KasBlokRekap {
   menunggakKk: number;
   totalNominalTunggakan: number;
   persenKepatuhan: number;
+}
+
+export interface KasSetoranBulananItem {
+  bulan: string;
+  jumlahKkTarget: number;
+  jumlahBulanIuranMasuk: number;
+  rukem: SetoranPosDetail;
+  rw: SetoranPosDetail;
 }
 
 export function formatRupiah(num: number): string {

@@ -1,20 +1,34 @@
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { kepalaKeluarga, pembayaranIuran, transaksiKas } from "@/db/schema";
+import {
+  kepalaKeluarga,
+  pembayaranIuran,
+  pengaturanIuran,
+  setoranWajib,
+  transaksiKas,
+} from "@/db/schema";
 import KasTransparansiClient from "@/components/KasTransparansiClient";
 import SystemDateTimeBadge from "@/components/SystemDateTimeBadge";
 import type {
   KasBlokRekap,
   KasIuranKeluargaItem,
   KasIuranSummary,
+  KasSetoranBulananItem,
 } from "@/components/kas/types";
-import { getCurrentYearMonth, hitungStatusIuranKeluarga } from "@/lib/iuran";
 import {
-  ensureAlokasiColumns,
-  getPengaturanIuran,
-} from "@/lib/kepala-keluarga";
+  DEFAULT_ALOKASI_RT,
+  DEFAULT_ALOKASI_RUKEM,
+  DEFAULT_ALOKASI_RW,
+  DEFAULT_MULAI_BULAN,
+  DEFAULT_TARIF_IURAN,
+  getCurrentYearMonth,
+  hitungRekapSetoranWajibBulanan,
+  hitungStatusIuranKeluarga,
+  type PengaturanAlokasiIuran,
+} from "@/lib/iuran";
+import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
 
 export const revalidate = 300;
 
@@ -22,59 +36,112 @@ const getCachedKasPageData = unstable_cache(
   async () => {
     await ensureAlokasiColumns();
 
-    const [transaksiRows, keluargaRows, pembayaranRows, pengaturanIuran] =
-      await Promise.all([
-        db
-          .select({
-            id: transaksiKas.id,
-            tanggal: transaksiKas.tanggal,
-            tipe: transaksiKas.tipe,
-            kategori: transaksiKas.kategori,
-            uraian: transaksiKas.uraian,
-            nominal: transaksiKas.nominal,
-            autoKey: transaksiKas.autoKey,
-            namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
-            namaRumah: kepalaKeluarga.namaRumah,
-            blok: kepalaKeluarga.blok,
-          })
-          .from(transaksiKas)
-          .leftJoin(
-            kepalaKeluarga,
-            eq(transaksiKas.kepalaKeluargaId, kepalaKeluarga.id)
-          )
-          .orderBy(asc(transaksiKas.tanggal), asc(transaksiKas.id)),
-        db
-          .select({
-            id: kepalaKeluarga.id,
-            namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
-            namaRumah: kepalaKeluarga.namaRumah,
-            blok: kepalaKeluarga.blok,
-            mulaiIuranBulan: kepalaKeluarga.mulaiIuranBulan,
-          })
-          .from(kepalaKeluarga)
-          .orderBy(
-            asc(kepalaKeluarga.blok),
-            asc(kepalaKeluarga.namaRumah),
-            asc(kepalaKeluarga.namaKepalaKeluarga)
-          ),
-        db
-          .select({
-            kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
-            bulan: pembayaranIuran.bulan,
-            nominalRt: pembayaranIuran.nominalRt,
-            nominalRukem: pembayaranIuran.nominalRukem,
-            nominalRw: pembayaranIuran.nominalRw,
-          })
-          .from(pembayaranIuran)
-          .orderBy(asc(pembayaranIuran.bulan)),
-        getPengaturanIuran(),
-      ]);
+    const [
+      transaksiRows,
+      keluargaRows,
+      pembayaranRows,
+      setoranRows,
+      pengaturanRows,
+    ] = await db.batch([
+      db
+        .select({
+          id: transaksiKas.id,
+          tanggal: transaksiKas.tanggal,
+          tipe: transaksiKas.tipe,
+          kategori: transaksiKas.kategori,
+          uraian: transaksiKas.uraian,
+          nominal: transaksiKas.nominal,
+          autoKey: transaksiKas.autoKey,
+          namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
+          namaRumah: kepalaKeluarga.namaRumah,
+          blok: kepalaKeluarga.blok,
+        })
+        .from(transaksiKas)
+        .leftJoin(
+          kepalaKeluarga,
+          eq(transaksiKas.kepalaKeluargaId, kepalaKeluarga.id)
+        )
+        .orderBy(asc(transaksiKas.tanggal), asc(transaksiKas.id)),
+      db
+        .select({
+          id: kepalaKeluarga.id,
+          namaKepalaKeluarga: kepalaKeluarga.namaKepalaKeluarga,
+          namaRumah: kepalaKeluarga.namaRumah,
+          blok: kepalaKeluarga.blok,
+          mulaiIuranBulan: kepalaKeluarga.mulaiIuranBulan,
+        })
+        .from(kepalaKeluarga)
+        .orderBy(
+          asc(kepalaKeluarga.blok),
+          asc(kepalaKeluarga.namaRumah),
+          asc(kepalaKeluarga.namaKepalaKeluarga)
+        ),
+      db
+        .select({
+          transaksiId: pembayaranIuran.transaksiId,
+          kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
+          bulan: pembayaranIuran.bulan,
+          nominalRt: pembayaranIuran.nominalRt,
+          nominalRukem: pembayaranIuran.nominalRukem,
+          nominalRw: pembayaranIuran.nominalRw,
+        })
+        .from(pembayaranIuran)
+        .orderBy(asc(pembayaranIuran.bulan)),
+      db
+        .select({
+          id: setoranWajib.id,
+          bulan: setoranWajib.bulan,
+          tujuan: setoranWajib.tujuan,
+          nominalDisetor: setoranWajib.nominalDisetor,
+          tanggalSetor: setoranWajib.tanggalSetor,
+          penerima: setoranWajib.penerima,
+          catatan: setoranWajib.catatan,
+        })
+        .from(setoranWajib)
+        .orderBy(desc(setoranWajib.bulan)),
+      db
+        .select({
+          nominalPerBulan: pengaturanIuran.nominalPerBulan,
+          alokasiRt: pengaturanIuran.alokasiRt,
+          alokasiRukem: pengaturanIuran.alokasiRukem,
+          alokasiRw: pengaturanIuran.alokasiRw,
+          mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
+        })
+        .from(pengaturanIuran)
+        .limit(1),
+    ]);
+
+    const rawPengaturan = pengaturanRows[0];
+    const pengaturanIuranData: PengaturanAlokasiIuran = rawPengaturan
+      ? {
+          nominalPerBulan:
+            rawPengaturan.alokasiRt +
+              rawPengaturan.alokasiRukem +
+              rawPengaturan.alokasiRw >
+            0
+              ? rawPengaturan.alokasiRt +
+                rawPengaturan.alokasiRukem +
+                rawPengaturan.alokasiRw
+              : rawPengaturan.nominalPerBulan,
+          alokasiRt: rawPengaturan.alokasiRt,
+          alokasiRukem: rawPengaturan.alokasiRukem,
+          alokasiRw: rawPengaturan.alokasiRw,
+          mulaiPeriodeBulan: rawPengaturan.mulaiPeriodeBulan,
+        }
+      : {
+          nominalPerBulan: DEFAULT_TARIF_IURAN,
+          alokasiRt: DEFAULT_ALOKASI_RT,
+          alokasiRukem: DEFAULT_ALOKASI_RUKEM,
+          alokasiRw: DEFAULT_ALOKASI_RW,
+          mulaiPeriodeBulan: DEFAULT_MULAI_BULAN,
+        };
 
     return {
       transaksiRows,
       keluargaRows,
       pembayaranRows,
-      pengaturanIuran,
+      setoranRows,
+      pengaturanIuran: pengaturanIuranData,
     };
   },
   ["kas-public-data"],
@@ -158,6 +225,7 @@ export default async function KasPage() {
     transaksiRows: rows,
     keluargaRows,
     pembayaranRows,
+    setoranRows,
     pengaturanIuran,
   } = cachedData;
 
@@ -332,6 +400,22 @@ export default async function KasPage() {
           : 100,
     }));
 
+  const rekapSetoranList: KasSetoranBulananItem[] =
+    hitungRekapSetoranWajibBulanan({
+      keluargaList: keluargaRows,
+      transaksiList: rows,
+      pembayaranList: pembayaranRows,
+      setoranList: setoranRows,
+      pengaturanIuran,
+      currentYm,
+    }).map(({ bulan, jumlahKkTarget, jumlahBulanIuranMasuk, rukem, rw }) => ({
+      bulan,
+      jumlahKkTarget,
+      jumlahBulanIuranMasuk,
+      rukem,
+      rw,
+    }));
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6 sm:space-y-8 animate-fade-in">
       {/* Header Halaman */}
@@ -358,6 +442,7 @@ export default async function KasPage() {
         statusIuranList={statusIuranList}
         iuranSummary={iuranSummary}
         rekapPerBlok={rekapPerBlok}
+        rekapSetoranList={rekapSetoranList}
         currentYm={currentYm}
       />
     </div>
