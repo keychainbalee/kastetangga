@@ -21,7 +21,7 @@ export default function LayananSuratSection() {
 
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6">
-      <div className="bg-white border border-sky-100 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xs space-y-6 sm:space-y-8">
+      <div className="bg-card border border-sky-200/80 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xs space-y-6 sm:space-y-8">
         <div className="text-center max-w-xl mx-auto space-y-2">
           <span className="text-xs font-bold text-sky-600 uppercase tracking-wider">
             Bantuan Administrasi
@@ -40,9 +40,9 @@ export default function LayananSuratSection() {
             return (
               <div
                 key={item.judul}
-                className="bg-sky-50/50 p-4 sm:p-5 rounded-2xl border border-sky-100 space-y-2.5"
+                className="bg-white p-4 sm:p-5 rounded-2xl border border-sky-200/70 space-y-2.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-white border border-sky-100 text-sky-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-sky-50 border border-sky-200/80 text-sky-600 flex items-center justify-center">
                   <Icon className="w-4 h-4" />
                 </div>
                 <h3 className="font-bold text-slate-900 text-sm">{item.judul}</h3>

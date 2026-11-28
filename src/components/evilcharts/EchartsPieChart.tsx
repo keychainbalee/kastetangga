@@ -30,8 +30,8 @@ export default function EchartsPieChart({ data }: PieChartProps) {
     const option = {
       tooltip: {
         trigger: "item",
-        backgroundColor: "#0f172a",
-        borderColor: "#38bdf8",
+        backgroundColor: "#454545",
+        borderColor: "#299fd3",
         borderWidth: 1,
         textStyle: { color: "#ffffff", fontSize: 12 },
         formatter: (params: any) => {
@@ -44,7 +44,7 @@ export default function EchartsPieChart({ data }: PieChartProps) {
         type: "scroll",
         orient: "horizontal",
         bottom: 0,
-        pageIconColor: "#0ea5e9",
+        pageIconColor: "#007db8",
         pageTextStyle: { color: "#64748b" },
         textStyle: { color: "#334155", fontSize: 11, fontWeight: "500" },
         formatter: (name: string) => {

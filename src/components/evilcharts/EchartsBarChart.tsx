@@ -42,14 +42,14 @@ export default function EchartsBarChart({
     const option = {
       tooltip: {
         trigger: "axis",
-        backgroundColor: "#0f172a",
-        borderColor: "#38bdf8",
+        backgroundColor: "#454545",
+        borderColor: "#299fd3",
         borderWidth: 1,
         textStyle: { color: "#ffffff", fontSize: 12 },
         formatter: (params: any) => {
           const bulan = params[0].name;
           return `<strong>${bulan} ${tahunAktif}</strong><br/>
-                  <span style="color:#38bdf8">● Masuk:</span> Rp ${formatJt(params[0].value)}<br/>
+                  <span style="color:#6ec0e5">● Masuk:</span> Rp ${formatJt(params[0].value)}<br/>
                   <span style="color:#fb7185">● Keluar:</span> Rp ${formatJt(params[1].value)}`;
         },
       },
@@ -86,8 +86,8 @@ export default function EchartsBarChart({
           barMaxWidth: 14,
           barGap: "15%",
           data: data.map((d) => d.masuk),
-          itemStyle: { color: "#0ea5e9", borderRadius: [4, 4, 0, 0] },
-          emphasis: { itemStyle: { color: "#0284c7" } },
+          itemStyle: { color: "#007db8", borderRadius: [4, 4, 0, 0] },
+          emphasis: { itemStyle: { color: "#006a9c" } },
         },
         {
           name: "Pengeluaran",

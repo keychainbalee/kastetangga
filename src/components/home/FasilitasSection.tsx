@@ -54,9 +54,9 @@ export default function FasilitasSection() {
           return (
             <div
               key={f.nama}
-              className="bg-white p-5 rounded-2xl border border-sky-100 shadow-xs hover:border-sky-300 transition-colors space-y-3"
+              className="bg-card p-5 rounded-2xl border border-sky-200/80 shadow-xs hover:border-sky-400 transition-colors space-y-3"
             >
-              <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center border border-sky-100">
+              <div className="w-10 h-10 rounded-xl bg-white text-sky-600 flex items-center justify-center border border-sky-200/80">
                 <Icon className="w-5 h-5" />
               </div>
               <div>

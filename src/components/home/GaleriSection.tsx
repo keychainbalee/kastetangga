@@ -50,7 +50,7 @@ export default function GaleriSection() {
         {galeriKegiatan.map((item) => (
           <div
             key={item.id}
-            className="bg-white rounded-2xl border border-sky-100 overflow-hidden shadow-xs hover:border-sky-300 transition-colors group"
+            className="bg-card rounded-2xl border border-sky-200/80 overflow-hidden shadow-xs hover:border-sky-400 transition-colors group"
           >
             <div className="relative h-44 sm:h-48 w-full overflow-hidden bg-slate-100">
               <img

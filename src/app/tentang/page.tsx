@@ -19,13 +19,13 @@ export default function TentangPage() {
 
       {/* Visi & Misi */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-sm">
+        <div className="bg-card p-6 rounded-2xl border border-sky-200/80 shadow-xs">
           <h2 className="text-lg font-bold text-sky-800 mb-2">Visi</h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Mewujudkan lingkungan rukun tetangga yang guyub, aman, sehat, dan transparan dalam pengelolaan dana untuk kesejahteraan warga bersama.
           </p>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-sky-100 shadow-sm">
+        <div className="bg-card p-6 rounded-2xl border border-sky-200/80 shadow-xs">
           <h2 className="text-lg font-bold text-sky-800 mb-2">Misi</h2>
           <ul className="text-sm text-slate-600 list-disc list-inside space-y-1.5 leading-relaxed">
             <li>Menumbuhkan kepedulian dan gotong royong antar warga.</li>
@@ -40,8 +40,8 @@ export default function TentangPage() {
         <h2 className="text-xl font-bold text-slate-900">Pengurus RT Periode 2025 - 2028</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {pengurus.map((p, idx) => (
-            <div key={idx} className="bg-white p-4 rounded-xl border border-sky-100 flex items-center gap-4 shadow-xs">
-              <div className="w-12 h-12 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-sm">
+            <div key={idx} className="bg-card p-4 rounded-xl border border-sky-200/80 flex items-center gap-4 shadow-xs">
+              <div className="w-12 h-12 rounded-full bg-white border border-sky-200/80 text-sky-700 flex items-center justify-center font-bold text-sm">
                 {p.nama.charAt(0)}
               </div>
               <div>

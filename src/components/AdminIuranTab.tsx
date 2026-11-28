@@ -157,7 +157,7 @@ export default function AdminIuranTab({
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Info Ringkas Tarif Aktif + Pintasan ke Tab Pengaturan Iuran */}
-      <div className="bg-white border border-sky-100 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="bg-card border border-sky-200/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="text-xs text-slate-600">
           Tarif aktif:{" "}
           <strong className="text-slate-900">

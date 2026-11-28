@@ -65,7 +65,7 @@ export default function KasTransparansiClient({
       <div
         role="tablist"
         aria-label="Tab transparansi kas RT"
-        className="flex flex-wrap gap-2 bg-white border border-sky-100 rounded-2xl p-1.5 shadow-xs"
+        className="flex flex-wrap gap-2 bg-card border border-sky-200/80 rounded-2xl p-1.5 shadow-xs"
       >
         <Button
           type="button"

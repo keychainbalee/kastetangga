@@ -241,7 +241,7 @@ export default async function KasPage() {
     return { bulan: nama, masuk, keluar };
   });
 
-  const warnaKategori = ["#0ea5e9", "#38bdf8", "#f43f5e", "#f59e0b", "#6366f1", "#10b981"];
+  const warnaKategori = ["#007db8", "#299fd3", "#f43f5e", "#f59e0b", "#454545", "#10b981"];
   const mapKategori = new Map<string, number>();
   for (const row of rows) {
     mapKategori.set(row.kategori, (mapKategori.get(row.kategori) ?? 0) + row.nominal);
