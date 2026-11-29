@@ -9,6 +9,7 @@ import {
   ArrowUpCircle,
   CalendarClock,
   ExternalLink,
+  FileSpreadsheet,
   HandCoins,
   Home,
   LogOut,
@@ -95,6 +96,9 @@ const IuranBulanPicker = dynamic(
     ),
   }
 );
+const AdminExportExcelDialog = dynamic(
+  () => import("@/components/admin/AdminExportExcelDialog")
+);
 
 function getTodayDateString(): string {
   const now = new Date();
@@ -175,6 +179,9 @@ export default function AdminDashboardClient({
   const [userPassword, setUserPassword] = useState("");
   const [userRole, setUserRole] = useState<UserRole>("user");
 
+  // Modal Ekspor Excel
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
   const ringkasan = useMemo(() => {
     let totalMasuk = 0;
     let totalKeluar = 0;
@@ -205,6 +212,21 @@ export default function AdminDashboardClient({
       a.localeCompare(b, "id")
     );
   }, [keluargaList]);
+
+  const exportYearOptions = useMemo(() => {
+    const years = new Set<string>([String(new Date().getFullYear())]);
+    for (const tx of transaksiList) {
+      const y = tx.tanggal.slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    }
+    for (const pay of pembayaranIuranList) {
+      const y = pay.bulan.slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    }
+    const startYear = pengaturanIuran.mulaiPeriodeBulan.slice(0, 4);
+    if (/^\d{4}$/.test(startYear)) years.add(startYear);
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [transaksiList, pembayaranIuranList, pengaturanIuran.mulaiPeriodeBulan]);
 
   const currentYm = useMemo(() => getCurrentYearMonth(), []);
 
@@ -965,6 +987,16 @@ export default function AdminDashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => setIsExportModalOpen(true)}
+              className="flex-1 sm:flex-initial"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Ekspor Excel
+            </Button>
             <Link
               href="/"
               className={buttonVariants({
@@ -1758,6 +1790,15 @@ export default function AdminDashboardClient({
             </form>
           </DialogContent>
         </Dialog>
+        {/* MODAL EKSPOR EXCEL */}
+        <AdminExportExcelDialog
+          open={isExportModalOpen}
+          onOpenChange={setIsExportModalOpen}
+          blokOptions={blokOptions}
+          yearOptions={exportYearOptions}
+          onExportSuccess={(msg) => showAlert("add", msg)}
+          onExportError={(msg) => showAlert("error", msg)}
+        />
       </div>
     </div>
   );
