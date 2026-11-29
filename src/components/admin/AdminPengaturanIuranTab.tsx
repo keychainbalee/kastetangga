@@ -45,16 +45,19 @@ export default function AdminPengaturanIuranTab({
     (Number(alokasiRwInput) || 0);
 
   const rekapAlokasi = useMemo(() => {
+    const kkSet = new Set<number>();
     let akumulasiRt = 0;
     let akumulasiRukem = 0;
     let akumulasiRw = 0;
     for (const pay of pembayaranIuranList) {
+      kkSet.add(pay.kepalaKeluargaId);
       akumulasiRt += pay.nominalRt;
       akumulasiRukem += pay.nominalRukem;
       akumulasiRw += pay.nominalRw;
     }
     return {
-      totalBulanTerbayar: pembayaranIuranList.length,
+      jumlahKk: kkSet.size,
+      totalIuran: pembayaranIuranList.length,
       akumulasiRt,
       akumulasiRukem,
       akumulasiRw,
@@ -162,7 +165,8 @@ export default function AdminPengaturanIuranTab({
           <div className="flex items-center gap-2 text-slate-900">
             <Layers className="w-4 h-4 text-sky-600 shrink-0" />
             <h2 className="text-sm sm:text-base font-bold">
-              Rekap Alokasi Dana Iuran Terkumpul ({rekapAlokasi.totalBulanTerbayar} Bulan Iuran)
+              Rekap Alokasi Dana Iuran Terkumpul ({rekapAlokasi.jumlahKk} KK •{" "}
+              {rekapAlokasi.totalIuran}× iuran)
             </h2>
           </div>
           <span className="text-xs text-slate-600 font-medium">

@@ -120,13 +120,6 @@ export default function KasTransparansiClient({
                 <p className="text-2xl sm:text-4xl font-black text-sky-700 mt-1">
                   {formatRupiah(runningSaldo)}
                 </p>
-                <span className="text-xs text-slate-600 block mt-1">
-                  Rekening Kas:{" "}
-                  <strong className="text-slate-800">
-                    Mandiri 123-00-XXXXXXX
-                  </strong>{" "}
-                  (a.n. RT 05)
-                </span>
               </div>
               <Badge
                 variant={runningSaldo >= 0 ? "sky" : "destructive"}
