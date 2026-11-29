@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { users, type UserRole } from "@/db/schema";
 
 export const SESSION_COOKIE_NAME = "wargakas_session";
-const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 hari
+const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 jam
 
 export interface SessionUser {
   userId: number;

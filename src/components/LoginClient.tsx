@@ -113,18 +113,14 @@ export default function LoginClient({
 
   return (
     <div className="max-w-md mx-auto px-4 py-10 sm:py-16 animate-fade-in">
-      <Card className="border-sky-200 p-6 sm:p-8 shadow-sm space-y-6">
+      <Card className="bg-[#F8FAFC] border-sky-200 p-6 sm:p-8 shadow-md space-y-6">
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Login Admin RT 05
+            Login RT 05
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Masuk untuk mengelola data transaksi kas dan akun pengguna. Hanya role{" "}
-            <strong className="text-sky-700">admin</strong> yang dapat membuka dashboard.
-          </p>
         </div>
 
         {error && (
@@ -146,10 +142,10 @@ export default function LoginClient({
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Contoh: admin"
+              placeholder="contoh : billa25"
               autoComplete="username"
               required
-              className="py-2.5"
+              className="py-2.5 shadow-md"
             />
           </div>
 
@@ -169,7 +165,7 @@ export default function LoginClient({
                 placeholder="Masukkan kata sandi"
                 autoComplete="current-password"
                 required
-                className="pr-10 py-2.5"
+                className="pr-10 py-2.5 shadow-md"
               />
               <button
                 type="button"

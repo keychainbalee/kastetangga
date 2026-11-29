@@ -2,30 +2,30 @@ import Link from "next/link";
 
 export default function HeroSection() {
   return (
-    <section className="py-12 sm:py-20 px-4 border-b border-sky-100">
-      <div className="max-w-4xl mx-auto text-center space-y-4">
-        <span className="inline-block px-4 py-1.5 bg-white border border-sky-200 text-sky-700 text-xs font-bold rounded-full uppercase tracking-wider shadow-xs">
-          Portal Informasi Resmi Warga
-        </span>
+    <section className="py-12 sm:py-16 px-4 sm:px-6 border-b border-sky-100">
+      <div className="max-w-3xl mx-auto text-center space-y-5">
         <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-tight">
-          Lingkungan Asri, Warga Guyub <span className="text-sky-600">RT 05 / RW 02</span>
+          Lingkungan Asri, Warga Guyub{" "}
+          <span className="text-sky-500">RT 05 / RW 02</span>
         </h1>
-        <p className="text-slate-600 text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-relaxed">
-          Pusat informasi sarana lingkungan, galeri kegiatan gotong royong, serta panduan administrasi warga Kelurahan Asri.
+
+        <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+          Portal informasi warga Kelurahan Asri untuk memantau transparansi kas
+          RT, dokumentasi kegiatan lingkungan, dan sarana bersama.
         </p>
 
-        <div className="pt-3 flex flex-col sm:flex-row justify-center items-center gap-3 w-full max-w-xs sm:max-w-none mx-auto">
-          <a
-            href="#galeri"
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm transition-all shadow-sm hover:shadow-md"
+        <div className="pt-1 flex flex-col sm:flex-row justify-center items-center gap-3 w-full max-w-xs sm:max-w-none mx-auto">
+          <Link
+            href="/kas"
+            className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-sm shadow-xs transition-colors"
           >
-            Lihat Foto Kegiatan
-          </a>
+            Lihat Transparansi Kas
+          </Link>
           <Link
             href="/tentang"
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-800 text-sm font-semibold transition-all shadow-xs"
+            className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 rounded-xl bg-white hover:bg-sky-50 border border-sky-200 text-sky-800 font-semibold text-sm shadow-xs transition-colors"
           >
-            Susunan Pengurus RT
+            Tentang Pengurus RT
           </Link>
         </div>
       </div>
