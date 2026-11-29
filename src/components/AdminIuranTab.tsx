@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
 import {
   addMonths,
@@ -67,6 +68,8 @@ export default function AdminIuranTab({
     "semua" | "menunggak" | "lunas"
   >("semua");
   const [filterBlok, setFilterBlok] = useState("semua");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const paidMonthsByKk = useMemo(() => {
     const map = new Map<number, Set<string>>();
@@ -142,6 +145,13 @@ export default function AdminIuranTab({
       );
     });
   }, [statusList, filterStatus, filterBlok, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedList = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredList.slice(start, start + pageSize);
+  }, [filteredList, safePage, pageSize]);
 
   const getNextUnpaidMonth = (paidSet: Set<string>, mulaiBulan: string): string => {
     let cursor = mulaiBulan || currentYm;
@@ -236,7 +246,10 @@ export default function AdminIuranTab({
               <Input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="Cari nama KK, rumah, atau blok..."
                 className="pl-9"
               />
@@ -245,7 +258,10 @@ export default function AdminIuranTab({
             <Select
               aria-label="Filter blok tunggakan"
               value={filterBlok}
-              onChange={(e) => setFilterBlok(e.target.value)}
+              onChange={(e) => {
+                setFilterBlok(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
             >
               <option value="semua">Semua Blok</option>
@@ -270,7 +286,10 @@ export default function AdminIuranTab({
                 type="button"
                 size="xs"
                 variant={filterStatus === opt.key ? "default" : "ghost"}
-                onClick={() => setFilterStatus(opt.key)}
+                onClick={() => {
+                  setFilterStatus(opt.key);
+                  setCurrentPage(1);
+                }}
                 className="rounded-lg"
               >
                 {opt.label}
@@ -287,7 +306,7 @@ export default function AdminIuranTab({
           <>
             {/* Mobile Cards */}
             <div className="divide-y divide-slate-100 md:hidden">
-              {filteredList.map(({ kk, paidSet, info }) => {
+              {paginatedList.map(({ kk, paidSet, info }) => {
                 const defaultMonths =
                   info.tunggakanBulan.length > 0
                     ? info.tunggakanBulan
@@ -389,7 +408,7 @@ export default function AdminIuranTab({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredList.map(({ kk, paidSet, info }) => {
+                  {paginatedList.map(({ kk, paidSet, info }) => {
                     const defaultMonths =
                       info.tunggakanBulan.length > 0
                         ? info.tunggakanBulan
@@ -481,6 +500,15 @@ export default function AdminIuranTab({
                 </tbody>
               </table>
             </div>
+
+            <PaginationControls
+              totalItems={filteredList.length}
+              currentPage={safePage}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="KK"
+            />
           </>
         )}
       </Card>

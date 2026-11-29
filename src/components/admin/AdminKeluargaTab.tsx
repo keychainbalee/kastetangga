@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
 import { formatBulanSingkat } from "@/lib/iuran";
 import type { AdminKeluargaRow } from "./types";
@@ -28,6 +29,8 @@ export default function AdminKeluargaTab({
   const [searchKk, setSearchKk] = useState("");
   const [filterBlok, setFilterBlok] = useState("semua");
   const [confirmDeleteKkId, setConfirmDeleteKkId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const filteredKeluarga = useMemo(() => {
     const q = searchKk.trim().toLowerCase();
@@ -41,6 +44,13 @@ export default function AdminKeluargaTab({
       );
     });
   }, [keluargaList, searchKk, filterBlok]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredKeluarga.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedKeluarga = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredKeluarga.slice(start, start + pageSize);
+  }, [filteredKeluarga, safePage, pageSize]);
 
   const handleConfirmDelete = async (id: number) => {
     await onDelete(id);
@@ -56,7 +66,10 @@ export default function AdminKeluargaTab({
             <Input
               type="text"
               value={searchKk}
-              onChange={(e) => setSearchKk(e.target.value)}
+              onChange={(e) => {
+                setSearchKk(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Cari nama KK, rumah, atau blok..."
               className="pl-9"
             />
@@ -65,7 +78,10 @@ export default function AdminKeluargaTab({
           <Select
             aria-label="Filter blok rumah"
             value={filterBlok}
-            onChange={(e) => setFilterBlok(e.target.value)}
+            onChange={(e) => {
+              setFilterBlok(e.target.value);
+              setCurrentPage(1);
+            }}
             className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
           >
             <option value="semua">Semua Blok</option>
@@ -91,7 +107,7 @@ export default function AdminKeluargaTab({
         <>
           {/* Tampilan Mobile */}
           <div className="divide-y divide-slate-100 md:hidden">
-            {filteredKeluarga.map((kk) => (
+            {paginatedKeluarga.map((kk) => (
               <div key={kk.id} className="p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -167,7 +183,7 @@ export default function AdminKeluargaTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredKeluarga.map((kk) => (
+                {paginatedKeluarga.map((kk) => (
                   <tr
                     key={kk.id}
                     className="hover:bg-sky-50/40 transition-colors"
@@ -233,6 +249,15 @@ export default function AdminKeluargaTab({
               </tbody>
             </table>
           </div>
+
+          <PaginationControls
+            totalItems={filteredKeluarga.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="kepala keluarga"
+          />
         </>
       )}
     </Card>

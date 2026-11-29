@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import type { AdminKategoriRow } from "./types";
 
 export default function AdminKategoriTab({
@@ -22,11 +23,20 @@ export default function AdminKategoriTab({
 }) {
   const [filterKatTipe, setFilterKatTipe] = useState<"semua" | "masuk" | "keluar">("semua");
   const [confirmDeleteKatId, setConfirmDeleteKatId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const filteredKategori = useMemo(() => {
     if (filterKatTipe === "semua") return kategoriList;
     return kategoriList.filter((k) => k.tipe === filterKatTipe);
   }, [kategoriList, filterKatTipe]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredKategori.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedKategori = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredKategori.slice(start, start + pageSize);
+  }, [filteredKategori, safePage, pageSize]);
 
   const handleConfirmDelete = async (id: number) => {
     await onDelete(id);
@@ -54,7 +64,10 @@ export default function AdminKategoriTab({
                 type="button"
                 size="xs"
                 variant={filterKatTipe === tipe ? "default" : "ghost"}
-                onClick={() => setFilterKatTipe(tipe)}
+                onClick={() => {
+                  setFilterKatTipe(tipe);
+                  setCurrentPage(1);
+                }}
                 className="capitalize rounded-lg"
               >
                 {tipe}
@@ -77,7 +90,7 @@ export default function AdminKategoriTab({
         <>
           {/* Tampilan Mobile */}
           <div className="divide-y divide-slate-100 md:hidden">
-            {filteredKategori.map((kat) => (
+            {paginatedKategori.map((kat) => (
               <div key={kat.id} className="p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-sm font-bold text-slate-900">{kat.nama}</p>
@@ -146,7 +159,7 @@ export default function AdminKategoriTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredKategori.map((kat) => (
+                {paginatedKategori.map((kat) => (
                   <tr
                     key={kat.id}
                     className="hover:bg-sky-50/40 transition-colors"
@@ -211,6 +224,15 @@ export default function AdminKategoriTab({
               </tbody>
             </table>
           </div>
+
+          <PaginationControls
+            totalItems={filteredKategori.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="kategori"
+          />
         </>
       )}
     </Card>

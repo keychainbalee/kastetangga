@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { formatBulanSingkat } from "@/lib/iuran";
 import {
   formatRupiah,
@@ -33,6 +34,8 @@ export default function AdminTransaksiTab({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTipe, setFilterTipe] = useState<"semua" | "masuk" | "keluar">("semua");
   const [confirmDeleteTxId, setConfirmDeleteTxId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const filteredTransaksi = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -54,6 +57,13 @@ export default function AdminTransaksiTab({
     });
   }, [transaksiList, searchQuery, filterTipe, keluargaById]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredTransaksi.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedTransaksi = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredTransaksi.slice(start, start + pageSize);
+  }, [filteredTransaksi, safePage, pageSize]);
+
   const handleConfirmDelete = async (id: number) => {
     await onDelete(id);
     setConfirmDeleteTxId(null);
@@ -68,7 +78,10 @@ export default function AdminTransaksiTab({
             <Input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Cari uraian, kategori, KK, atau tanggal..."
               className="pl-9"
             />
@@ -81,7 +94,10 @@ export default function AdminTransaksiTab({
                 type="button"
                 size="xs"
                 variant={filterTipe === tipe ? "default" : "ghost"}
-                onClick={() => setFilterTipe(tipe)}
+                onClick={() => {
+                  setFilterTipe(tipe);
+                  setCurrentPage(1);
+                }}
                 className="capitalize rounded-lg"
               >
                 {tipe}
@@ -104,7 +120,7 @@ export default function AdminTransaksiTab({
         <>
           {/* Tampilan Mobile */}
           <div className="divide-y divide-slate-100 md:hidden">
-            {filteredTransaksi.map((tx) => {
+            {paginatedTransaksi.map((tx) => {
               const isAuto = Boolean(tx.autoKey);
               const kk =
                 tx.tipe === "masuk" && tx.kepalaKeluargaId !== null
@@ -235,7 +251,7 @@ export default function AdminTransaksiTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {filteredTransaksi.map((tx) => {
+                {paginatedTransaksi.map((tx) => {
                   const isAuto = Boolean(tx.autoKey);
                   const kk =
                     tx.tipe === "masuk" && tx.kepalaKeluargaId !== null
@@ -353,6 +369,15 @@ export default function AdminTransaksiTab({
               </tbody>
             </table>
           </div>
+
+          <PaginationControls
+            totalItems={filteredTransaksi.length}
+            currentPage={safePage}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={setPageSize}
+            itemLabel="transaksi"
+          />
         </>
       )}
     </Card>

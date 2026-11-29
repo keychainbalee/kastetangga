@@ -21,6 +21,7 @@ import {
   DialogHeader,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
 import {
   formatBulanLengkap,
@@ -64,6 +65,8 @@ export default function AdminSetoranWajibTab({
   const [filterStatus, setFilterStatus] = useState<
     "semua" | "belum_selesai" | "selesai"
   >("semua");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(6);
   const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>(
     {}
   );
@@ -127,6 +130,13 @@ export default function AdminSetoranWajibTab({
       return true;
     });
   }, [rekapList, filterTahun, filterStatus]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRekap.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRekap = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredRekap.slice(start, start + pageSize);
+  }, [filteredRekap, safePage, pageSize]);
 
   const toggleExpand = (bulan: string) => {
     setExpandedMonths((prev) => ({ ...prev, [bulan]: !prev[bulan] }));
@@ -429,7 +439,10 @@ export default function AdminSetoranWajibTab({
           <Select
             aria-label="Filter tahun setoran"
             value={filterTahun}
-            onChange={(e) => setFilterTahun(e.target.value)}
+            onChange={(e) => {
+              setFilterTahun(e.target.value);
+              setCurrentPage(1);
+            }}
             className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
           >
             <option value="semua">Semua Tahun</option>
@@ -453,7 +466,10 @@ export default function AdminSetoranWajibTab({
                 type="button"
                 size="xs"
                 variant={filterStatus === opt.key ? "default" : "ghost"}
-                onClick={() => setFilterStatus(opt.key)}
+                onClick={() => {
+                  setFilterStatus(opt.key);
+                  setCurrentPage(1);
+                }}
                 className="rounded-lg"
               >
                 {opt.label}
@@ -474,7 +490,7 @@ export default function AdminSetoranWajibTab({
         </Card>
       ) : (
         <div className="space-y-4">
-          {filteredRekap.map((item) => {
+          {paginatedRekap.map((item) => {
             const isExpanded = Boolean(expandedMonths[item.bulan]);
             const totalWajibBulan =
               item.rukem.realisasiNominal + item.rw.realisasiNominal;
@@ -627,6 +643,19 @@ export default function AdminSetoranWajibTab({
               </Card>
             );
           })}
+
+          <Card className="overflow-hidden">
+            <PaginationControls
+              totalItems={filteredRekap.length}
+              currentPage={safePage}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={setPageSize}
+              itemLabel="periode bulan"
+              pageSizeOptions={[6, 12, 24]}
+              className="border-t-0"
+            />
+          </Card>
         </div>
       )}
 

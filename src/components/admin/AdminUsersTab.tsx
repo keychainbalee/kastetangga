@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Trash2, UserPlus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
 import type { UserRole } from "@/db/schema";
 import type { AdminUserRow } from "./types";
@@ -25,6 +26,15 @@ export default function AdminUsersTab({
   onDelete: (userId: number) => Promise<void>;
 }) {
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<number | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const totalPages = Math.max(1, Math.ceil(usersList.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedUsers = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return usersList.slice(start, start + pageSize);
+  }, [usersList, safePage, pageSize]);
 
   const handleConfirmDelete = async (id: number) => {
     await onDelete(id);
@@ -56,7 +66,7 @@ export default function AdminUsersTab({
 
       {/* Tampilan Mobile */}
       <div className="divide-y divide-slate-100 md:hidden">
-        {usersList.map((u) => {
+        {paginatedUsers.map((u) => {
           const isSelf = u.id === currentUserId;
           return (
             <div key={u.id} className="p-4 space-y-3">
@@ -146,7 +156,7 @@ export default function AdminUsersTab({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-sm">
-            {usersList.map((u) => {
+            {paginatedUsers.map((u) => {
               const isSelf = u.id === currentUserId;
               return (
                 <tr key={u.id} className="hover:bg-sky-50/40 transition-colors">
@@ -224,6 +234,15 @@ export default function AdminUsersTab({
           </tbody>
         </table>
       </div>
+
+      <PaginationControls
+        totalItems={usersList.length}
+        currentPage={safePage}
+        pageSize={pageSize}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={setPageSize}
+        itemLabel="akun"
+      />
     </Card>
   );
 }
