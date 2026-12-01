@@ -52,6 +52,7 @@ import {
   type AdminTransaksiRow,
   type AdminUserRow,
 } from "@/components/admin/types";
+import BlokComboboxInput from "@/components/admin/BlokComboboxInput";
 
 const TabSkeleton = () => (
   <div className="bg-white border border-sky-100 rounded-2xl p-5 space-y-3 animate-pulse">
@@ -209,9 +210,23 @@ export default function AdminDashboardClient({
 
   const blokOptions = useMemo(() => {
     return Array.from(new Set(keluargaList.map((k) => k.blok))).sort((a, b) =>
-      a.localeCompare(b, "id")
+      a.localeCompare(b, "id", { numeric: true })
     );
   }, [keluargaList]);
+
+  const blokSuggestions = useMemo(() => {
+    return Array.from(
+      new Set([
+        "Blok A",
+        "Blok B",
+        "Blok C",
+        "Blok D",
+        "Blok E",
+        "Blok F",
+        ...blokOptions,
+      ])
+    ).sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
+  }, [blokOptions]);
 
   const exportYearOptions = useMemo(() => {
     const years = new Set<string>([String(new Date().getFullYear())]);
@@ -1648,29 +1663,13 @@ export default function AdminDashboardClient({
                 <label className="block text-xs font-bold text-slate-600">
                   Blok Rumah
                 </label>
-                <Input
-                  type="text"
-                  list="daftar-blok-rumah"
+                <BlokComboboxInput
                   value={kkBlok}
-                  onChange={(e) => setKkBlok(e.target.value)}
-                  placeholder="Contoh: Blok A"
+                  onChange={setKkBlok}
+                  options={blokSuggestions}
+                  placeholder="Pilih atau ketik blok (Contoh: Blok A)"
                   required
                 />
-                <datalist id="daftar-blok-rumah">
-                  {Array.from(
-                    new Set([
-                      "Blok A",
-                      "Blok B",
-                      "Blok C",
-                      "Blok D",
-                      "Blok E",
-                      "Blok F",
-                      ...blokOptions,
-                    ])
-                  ).map((blok) => (
-                    <option key={blok} value={blok} />
-                  ))}
-                </datalist>
               </div>
 
               <div className="space-y-1">

@@ -82,7 +82,7 @@ export default function AdminKeluargaTab({
               setFilterBlok(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
+            className="w-full sm:w-auto sm:min-w-36 font-semibold text-slate-700 text-xs sm:text-sm"
           >
             <option value="semua">Semua Blok</option>
             {blokOptions.map((blok) => (
