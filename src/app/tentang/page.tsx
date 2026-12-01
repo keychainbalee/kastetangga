@@ -1,10 +1,9 @@
 export default function TentangPage() {
   const pengurus = [
-    { jabatan: "Ketua RT", nama: "Bpk. Bambang Sutrisno", kontak: "0812-1111-2222" },
-    { jabatan: "Sekretaris", nama: "Bpk. Rahmat Hidayat", kontak: "0813-3333-4444" },
-    { jabatan: "Bendahara", nama: "Ibu Siti Aminah", kontak: "0815-5555-6666" },
-    { jabatan: "Seksi Keamanan & Ronda", nama: "Bpk. Joko Susilo", kontak: "0818-7777-8888" },
-    { jabatan: "Seksi Kebersihan Lingkungan", nama: "Bpk. Dedi Kurniawan", kontak: "0819-9999-0000" },
+    { jabatan: "Ketua RT", nama: "Dedi Suryaman", kontak: "0812-8660-6866" },
+    { jabatan: "Sekretaris RT", nama: "Dede Wahyu Barokah", kontak: "0867-1430-0847" },
+    { jabatan: "Bendahara RT", nama: "Irfan Pambudi", kontak: "0895-2484-0719" },
+    { jabatan: "Bendahara Rukem RT", nama: "Achmad", kontak: "0818-8499-7126" },
   ];
 
   return (
