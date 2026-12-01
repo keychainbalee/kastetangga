@@ -36,7 +36,7 @@ export default function TentangPage() {
 
       {/* Susunan Pengurus */}
       <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">Pengurus RT Periode 2025 - 2028</h2>
+        <h2 className="text-xl font-bold text-slate-900">Pengurus RT Periode 2027 - 2032</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {pengurus.map((p, idx) => (
             <div key={idx} className="bg-card p-4 rounded-xl border border-sky-200/80 flex items-center gap-4 shadow-xs">
