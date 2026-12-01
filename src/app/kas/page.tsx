@@ -200,7 +200,20 @@ export default async function KasPage() {
   let totalMasuk = 0;
   let totalKeluar = 0;
 
-  const transaksiDenganSaldo = rows.map((row) => {
+  const transaksiDenganSaldo: Array<{
+    id: number;
+    date: string;
+    tanggalText: string;
+    tipe: "masuk" | "keluar";
+    kategori: string;
+    uraian: string;
+    kepalaKeluargaText: string | null;
+    nominal: number;
+    saldo: number;
+    isAuto: boolean;
+  }> = [];
+
+  for (const row of rows) {
     if (row.tipe === "masuk") {
       runningSaldo += row.nominal;
       totalMasuk += row.nominal;
@@ -212,7 +225,7 @@ export default async function KasPage() {
       row.tipe === "masuk" && row.namaKepalaKeluarga
         ? `${row.namaKepalaKeluarga} (${row.blok ?? ""}${row.namaRumah ? ` - ${row.namaRumah}` : ""})`
         : null;
-    return {
+    transaksiDenganSaldo.push({
       id: row.id,
       date: row.tanggal,
       tanggalText: formatTanggalSingkat(row.tanggal),
@@ -223,8 +236,8 @@ export default async function KasPage() {
       nominal: row.nominal,
       saldo: runningSaldo,
       isAuto: Boolean(row.autoKey),
-    };
-  });
+    });
+  }
 
   const transaksiTerbaru = [...transaksiDenganSaldo].reverse();
 
@@ -299,7 +312,7 @@ export default async function KasPage() {
             Transparansi Kas RT
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-1">
-            Laporan arus kas masuk, kas keluar, dan daftar tunggakan iuran warga RT 05.
+            Laporan arus kas masuk, kas keluar, daftar tunggakan, dan tujuan pembayaran iuran warga RT 05.
           </p>
         </div>
         <SystemDateTimeBadge />
