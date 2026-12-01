@@ -10,9 +10,9 @@ export default function TentangPage() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-12">
       {/* Judul & Pengantar */}
       <div className="text-center space-y-3">
-        <h1 className="text-3xl font-extrabold text-slate-900">Profil RT 05 / RW 02</h1>
+        <h1 className="text-3xl font-extrabold text-slate-900">Profil RT 05 / RW 17 </h1>
         <p className="text-slate-600 max-w-xl mx-auto text-sm leading-relaxed">
-          Struktur kepengurusan, visi, misi, dan kontak pengurus lingkungan Kelurahan Asri.
+          Struktur kepengurusan, visi, misi, dan kontak pengurus lingkungan RT 05 / RW 17 Kelurahan Muktiwari.
         </p>
       </div>
 
