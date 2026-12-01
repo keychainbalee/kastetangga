@@ -16,7 +16,7 @@ export default function TentangPage() {
         </p>
       </div>
 
-      {/* Visi & Misi */}
+      {/* Visi & Misi
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-card p-6 rounded-2xl border border-sky-200/80 shadow-xs">
           <h2 className="text-lg font-bold text-sky-800 mb-2">Visi</h2>
@@ -32,7 +32,7 @@ export default function TentangPage() {
             <li>Menjaga ketertiban lingkungan dan pos keamanan 24 jam.</li>
           </ul>
         </div>
-      </div>
+      </div> */}
 
       {/* Susunan Pengurus */}
       <div className="space-y-4">

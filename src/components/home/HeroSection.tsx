@@ -5,12 +5,12 @@ export default function HeroSection() {
     <section className="py-12 sm:py-16 px-4 sm:px-6 border-b border-sky-100">
       <div className="max-w-3xl mx-auto text-center space-y-5">
         <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-tight">
-          Lingkungan Asri, Warga Guyub{" "}
-          <span className="text-sky-500">RT 05 / RW 02</span>
+          Lingkungan Aman, Warga Guyub{" "}
+          <span className="text-sky-500">RT 05 / RW 17</span>
         </h1>
 
         <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
-          Portal informasi warga Kelurahan Asri untuk memantau transparansi kas
+          Portal informasi warga RT 05 / RW 17  Perumahan Permata Nusa Indah untuk memantau transparansi kas
           RT, dokumentasi kegiatan lingkungan, dan sarana bersama.
         </p>
 

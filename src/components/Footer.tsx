@@ -15,7 +15,7 @@ export default function Footer() {
         <div>
           <h3 className="text-sky-950 font-bold text-base mb-2">WargaKas RT 05</h3>
           <p className="text-slate-600 leading-relaxed">
-            Portal transparansi keuangan dan informasi iuran warga rukun tetangga. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
+            Portal transparansi keuangan dan informasi iuran warga perumahan permata nusa indah .RT 05/rw17 kelurahan muktiwari kec, cibitung. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
           </p>
         </div>
         <div>
