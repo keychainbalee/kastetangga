@@ -59,10 +59,10 @@ export default function Navbar() {
 
   const authLink =
     sessionUser?.role === "admin"
-      ? { name: "Dashboard Admin", href: "/admin" }
+      ? { name: "Dashboard", href: "/admin" }
       : sessionUser?.role === "user"
         ? { name: `Akun (${sessionUser.username})`, href: "/login" }
-        : { name: "Login Admin", href: "/login" };
+        : { name: "Login", href: "/login" };
 
   return (
     <header className="sticky top-0 z-50 bg-sky-500 text-white shadow-sm border-b border-sky-400">
