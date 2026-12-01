@@ -151,10 +151,6 @@ export default function KasPembayaranTab({
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-0.5">
             <CardTitle>Tujuan Pembayaran Iuran</CardTitle>
-            <CardDescription>
-              Pilih pembayaran via E-Money (GoPay / DANA) atau QRIS Statis, lalu
-              konfirmasi via WhatsApp.
-            </CardDescription>
           </div>
         </CardHeader>
 
