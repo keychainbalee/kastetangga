@@ -1,57 +1,180 @@
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import {
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+
+interface PengurusItem {
+  jabatan: string;
+  nama: string;
+}
+
+interface DivisiMember {
+  nama: string;
+  blok?: string;
+}
+
+interface DivisiGroup {
+  id: string;
+  judul: string;
+  anggota: DivisiMember[];
+}
+
+const KETUA_RT: PengurusItem = {
+  jabatan: "Ketua RT 05",
+  nama: "Dedi Suryaman",
+};
+
+const PENGURUS_INTI: PengurusItem[] = [
+  { jabatan: "Sekretaris", nama: "Dede Wahyu Barokah" },
+  { jabatan: "Bendahara Kas", nama: "Irfan Pambudi" },
+  { jabatan: "Bendahara Rukem", nama: "Amat" },
+];
+
+const DIVISI_PENGURUS: DivisiGroup[] = [
+  {
+    id: "penasehat",
+    judul: "Penasehat",
+    anggota: [
+      { nama: "Subagyo" },
+      { nama: "Kinardi" },
+      { nama: "Opung Anwir" },
+    ],
+  },
+  {
+    id: "koordinator-blok",
+    judul: "Koordinator",
+    anggota: [
+      { blok: "C1", nama: "Kirun" },
+      { blok: "C2", nama: "Aas" },
+      { blok: "C3", nama: "Asep" },
+      { blok: "C4", nama: "Rusdin" },
+      { blok: "C5", nama: "Yoga Ansi" },
+      { blok: "C6", nama: "Pathan" },
+      { blok: "C7", nama: "Purwono" },
+      { blok: "C8", nama: "Indra Suryana" },
+      { blok: "C9", nama: "Ryan" },
+    ],
+  },
+  {
+    id: "pengurus-dkm",
+    judul: "Pengurus DKM",
+    anggota: [
+      { nama: "Ust. Endra" },
+      { nama: "Wisnu" },
+      { nama: "Aris" },
+    ],
+  },
+  {
+    id: "fasos-fasum",
+    judul: "Fasos Fasum",
+    anggota: [
+      { nama: "Andre" },
+      { nama: "Egy" },
+    ],
+  },
+];
+
 export default function TentangPage() {
-  const pengurus = [
-    { jabatan: "Ketua RT", nama: "Dedi Suryaman", kontak: "0812-8660-6866" },
-    { jabatan: "Sekretaris RT", nama: "Dede Wahyu Barokah", kontak: "0867-1430-0847" },
-    { jabatan: "Bendahara RT", nama: "Irfan Pambudi", kontak: "0895-2484-0719" },
-    { jabatan: "Bendahara Rukem RT", nama: "Achmad", kontak: "0818-8499-7126" },
-  ];
-
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 space-y-12">
-      {/* Judul & Pengantar */}
-      <div className="text-center space-y-3">
-        <h1 className="text-3xl font-extrabold text-slate-900">Profil RT 05 / RW 17 </h1>
-        <p className="text-slate-600 max-w-xl mx-auto text-sm leading-relaxed">
-          Struktur kepengurusan, visi, misi, dan kontak pengurus lingkungan RT 05 / RW 17 Kelurahan Muktiwari.
+    <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-12 sm:px-6">
+      {/* Header */}
+      <header className="flex flex-col items-center gap-2 text-center">
+        <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+          Periode 2026 – 2027
         </p>
-      </div>
+        <h1 className="text-3xl font-extrabold tracking-tight text-foreground">
+          Profil RT 05 / RW 17
+        </h1>
+        <p className="max-w-lg text-sm text-muted-foreground">
+          Struktur kepengurusan RT 05 / RW 17 Kelurahan Muktiwari.
+        </p>
+      </header>
 
-      {/* Visi & Misi
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-card p-6 rounded-2xl border border-sky-200/80 shadow-xs">
-          <h2 className="text-lg font-bold text-sky-800 mb-2">Visi</h2>
-          <p className="text-sm text-slate-600 leading-relaxed">
-            Mewujudkan lingkungan rukun tetangga yang guyub, aman, sehat, dan transparan dalam pengelolaan dana untuk kesejahteraan warga bersama.
-          </p>
-        </div>
-        <div className="bg-card p-6 rounded-2xl border border-sky-200/80 shadow-xs">
-          <h2 className="text-lg font-bold text-sky-800 mb-2">Misi</h2>
-          <ul className="text-sm text-slate-600 list-disc list-inside space-y-1.5 leading-relaxed">
-            <li>Menumbuhkan kepedulian dan gotong royong antar warga.</li>
-            <li>Mengedepankan akuntabilitas dana iuran kas secara terbuka.</li>
-            <li>Menjaga ketertiban lingkungan dan pos keamanan 24 jam.</li>
-          </ul>
-        </div>
-      </div> */}
+      {/* Pengurus Inti */}
+      <section className="flex flex-col gap-4">
+        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+          Pengurus Inti
+        </h2>
 
-      {/* Susunan Pengurus */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">Pengurus RT Periode 2027 - 2032</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {pengurus.map((p, idx) => (
-            <div key={idx} className="bg-card p-4 rounded-xl border border-sky-200/80 flex items-center gap-4 shadow-xs">
-              <div className="w-12 h-12 rounded-full bg-white border border-sky-200/80 text-sky-700 flex items-center justify-center font-bold text-sm">
-                {p.nama.charAt(0)}
-              </div>
-              <div>
-                <span className="text-xs font-semibold text-sky-700 block">{p.jabatan}</span>
-                <span className="font-bold text-slate-900 text-sm block">{p.nama}</span>
-                <span className="text-xs text-slate-400 block mt-0.5">{p.kontak}</span>
-              </div>
-            </div>
+        <Card>
+          <CardHeader className="border-b-0">
+            <CardDescription className="font-semibold text-primary">
+              {KETUA_RT.jabatan}
+            </CardDescription>
+            <CardTitle className="text-lg sm:text-xl">
+              {KETUA_RT.nama}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {PENGURUS_INTI.map((pengurus) => (
+            <Card key={pengurus.jabatan}>
+              <CardHeader className="border-b-0">
+                <CardDescription className="font-medium text-primary">
+                  {pengurus.jabatan}
+                </CardDescription>
+                <CardTitle className="truncate text-base">
+                  {pengurus.nama}
+                </CardTitle>
+              </CardHeader>
+            </Card>
           ))}
         </div>
-      </div>
+      </section>
+
+      <Separator />
+
+      {/* Bidang & Koordinator */}
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+          Bidang &amp; Koordinator
+        </h2>
+
+        <Accordion multiple>
+          {DIVISI_PENGURUS.map((divisi) => (
+            <AccordionItem key={divisi.id} value={divisi.id}>
+              <AccordionTrigger className="items-center py-4 text-base font-semibold text-foreground hover:no-underline">
+                {divisi.judul}
+              </AccordionTrigger>
+              <AccordionContent className="pb-4">
+                <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 md:grid-cols-3">
+                  {divisi.anggota.map((anggota) => (
+                    <li
+                      key={`${divisi.id}-${anggota.blok ?? anggota.nama}`}
+                      className="flex items-baseline gap-2 text-sm"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="shrink-0 text-muted-foreground"
+                      >
+                        -
+                      </span>
+                      {anggota.blok && (
+                        <span className="shrink-0 text-xs font-semibold text-primary">
+                          {anggota.blok}
+                        </span>
+                      )}
+                      <span className="truncate font-medium text-foreground">
+                        {anggota.nama}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </section>
     </div>
   );
 }
