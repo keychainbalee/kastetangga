@@ -206,7 +206,7 @@ export default function KasTransparansiClient({
           tunggakanList={tunggakanList}
           currentYm={currentYm}
         />
-        <KasPembayaranTab iuranSkema={iuranSkema} />
+        <KasPembayaranTab />
       </TabsContent>
     </Tabs>
   );

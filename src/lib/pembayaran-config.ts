@@ -1,18 +1,9 @@
-export type EmoneyBrand = "gopay" | "dana";
-
-export interface EmoneyItem {
+export interface RekeningBankConfig {
   id: string;
-  brand: EmoneyBrand;
-  penyedia: string;
+  bank: string;
+  namaBankLengkap: string;
   nomor: string;
   atasNama: string;
-}
-
-export interface QrisStatisConfig {
-  namaMerchant: string;
-  nmid: string;
-  imagePath: string;
-  keterangan: string;
 }
 
 export interface KonfirmasiWaConfig {
@@ -25,34 +16,14 @@ export interface KonfirmasiWaConfig {
 
 /**
  * Konfigurasi statis tujuan pembayaran iuran kas RT 05 / RW 17.
- * Ubah data di file ini untuk memperbarui nomor e-money, QRIS, atau WA konfirmasi.
+ * Ubah data di file ini untuk memperbarui nomor rekening bank atau WA konfirmasi.
  */
-export const E_MONEY_LIST: EmoneyItem[] = [
-  {
-    id: "emoney-gopay",
-    brand: "gopay",
-    penyedia: "GoPay",
-    nomor: "0895-2484-0719",
-    atasNama: "Irfan Pambudi",
-  },
-  {
-    id: "emoney-dana",
-    brand: "dana",
-    penyedia: "DANA",
-    nomor: "0895-2484-0719",
-    atasNama: "Irfan Pambudi",
-  },
-];
-
-/**
- * Letakkan gambar QRIS statis di `public/qris-rt05.png` (atau ubah `imagePath` di bawah).
- */
-export const QRIS_STATIS: QrisStatisConfig = {
-  namaMerchant: "KAS RT 05 / RW 17 MUKTIWARI",
-  nmid: "ID1020000000000",
-  imagePath: "/qris-rt05.png",
-  keterangan:
-    "Pindai menggunakan aplikasi m-Banking atau e-money berlogo QRIS.",
+export const REKENING_BANK: RekeningBankConfig = {
+  id: "rekening-bca",
+  bank: "BCA",
+  namaBankLengkap: "Bank Central Asia (BCA)",
+  nomor: "5776240733",
+  atasNama: "Irfan Pambudi",
 };
 
 export const KONFIRMASI_WA: KonfirmasiWaConfig = {
@@ -66,14 +37,7 @@ export function normalizeCopyNumber(nomor: string): string {
   return nomor.replace(/[\s-]+/g, "");
 }
 
-export function buildKonfirmasiWaUrl(nominalBulanan: number): string {
-  const nominalText = new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(nominalBulanan);
-
+export function buildKonfirmasiWaUrl(): string {
   const pesan = [
     `Halo ${KONFIRMASI_WA.jabatan} (${KONFIRMASI_WA.namaPenerima}),`,
     "",
@@ -81,10 +45,10 @@ export function buildKonfirmasiWaUrl(nominalBulanan: number): string {
     "- Nama KK: [Isi Nama]",
     "- Blok / No. Rumah: [Isi Blok & No. Rumah]",
     "- Periode Bulan: [Isi Bulan]",
-    "- Tujuan Bayar: [GoPay / DANA / QRIS]",
-    `- Nominal: ${nominalText}`,
+    `- Tujuan Bayar: Transfer ${REKENING_BANK.bank} (${REKENING_BANK.nomor} a.n. ${REKENING_BANK.atasNama})`,
+    "- Nominal: [Isi Nominal]",
     "",
-    "Berikut saya lampirkan bukti pembayarannya. Terima kasih.",
+    "Berikut saya lampirkan bukti transfernya. Terima kasih.",
   ].join("\n");
 
   return `https://wa.me/${KONFIRMASI_WA.nomorWa}?text=${encodeURIComponent(pesan)}`;
