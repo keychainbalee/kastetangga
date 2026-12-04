@@ -13,13 +13,16 @@ import {
 import { hashPassword } from "../lib/password";
 import {
   addMonths,
+  buildSetoranAutoKey,
+  buildSetoranAutoUraian,
   DEFAULT_ALOKASI_RT,
   DEFAULT_ALOKASI_RUKEM,
   DEFAULT_ALOKASI_RW,
   DEFAULT_TARIF_IURAN,
-  formatBulanLengkap,
   formatBulanSingkat,
   getCurrentYearMonth,
+  getSetoranAutoKategori,
+  resolveTanggalAutoBulan,
 } from "../lib/iuran";
 
 // Muat variabel dari file .env
@@ -357,10 +360,10 @@ async function main() {
         string,
         {
           kkIds: Set<number>;
+          txDates: string[];
           jumlahBulan: number;
           totalRukem: number;
           totalRw: number;
-          latestTanggal: string;
         }
       >();
 
@@ -397,66 +400,81 @@ async function main() {
 
         totalBulanIuranSeeded += jumlahBulan;
 
-        const txYm = spec.tanggal.slice(0, 7);
-        const acc = monthlyDeductionMap.get(txYm) ?? {
-          kkIds: new Set<number>(),
-          jumlahBulan: 0,
-          totalRukem: 0,
-          totalRw: 0,
-          latestTanggal: spec.tanggal,
-        };
-        acc.kkIds.add(kk.id);
-        acc.jumlahBulan += jumlahBulan;
-        acc.totalRukem += jumlahBulan * DEFAULT_ALOKASI_RUKEM;
-        acc.totalRw += jumlahBulan * DEFAULT_ALOKASI_RW;
-        if (spec.tanggal > acc.latestTanggal) {
-          acc.latestTanggal = spec.tanggal;
+        for (const bulan of spec.bulanIuran) {
+          const acc = monthlyDeductionMap.get(bulan) ?? {
+            kkIds: new Set<number>(),
+            txDates: [],
+            jumlahBulan: 0,
+            totalRukem: 0,
+            totalRw: 0,
+          };
+          acc.kkIds.add(kk.id);
+          acc.txDates.push(spec.tanggal);
+          acc.jumlahBulan += 1;
+          acc.totalRukem += DEFAULT_ALOKASI_RUKEM;
+          acc.totalRw += DEFAULT_ALOKASI_RW;
+          monthlyDeductionMap.set(bulan, acc);
         }
-        monthlyDeductionMap.set(txYm, acc);
       }
 
-      // 5c. Insert 2 baris setoran wajib bulanan otomatis (Alokasi Rukem & Alokasi RW)
-      const sortedYms = Array.from(monthlyDeductionMap.keys()).sort();
-      for (const ym of sortedYms) {
+      // 5c. Insert 2 baris Kas Keluar otomatis (Alokasi Rukem & Alokasi RW) per bulan iuran <= bulan berjalan
+      // Tanggal mengikuti inputan terbaru di bulan tersebut, atau tanggal 1 (YYYY-MM-01) bila berasal dari uang muka
+      const dueYms = Array.from(monthlyDeductionMap.keys())
+        .filter((ym) => ym <= currentYm)
+        .sort();
+
+      for (const ym of dueYms) {
         const acc = monthlyDeductionMap.get(ym)!;
-        const labelBulan = formatBulanLengkap(ym);
-        const ringkasanBayar = `${acc.kkIds.size} KK • ${acc.jumlahBulan}× iuran`;
+        const tanggalBulan = resolveTanggalAutoBulan(ym, acc.txDates);
+        const jumlahKk = acc.kkIds.size;
+
         await db.insert(transaksiKas).values([
           {
-            tanggal: acc.latestTanggal,
+            tanggal: tanggalBulan,
             tipe: "keluar",
-            kategori: "Alokasi Rukem",
-            uraian: `Setoran Wajib Rukem — ${labelBulan} (${ringkasanBayar})`,
+            kategori: getSetoranAutoKategori("rukem"),
+            uraian: buildSetoranAutoUraian({
+              tujuan: "rukem",
+              bulan: ym,
+              jumlahKk,
+            }),
             nominal: acc.totalRukem,
             kepalaKeluargaId: null,
-            autoKey: `auto:rukem:${ym}`,
+            autoKey: buildSetoranAutoKey("rukem", ym),
           },
           {
-            tanggal: acc.latestTanggal,
+            tanggal: tanggalBulan,
             tipe: "keluar",
-            kategori: "Alokasi RW",
-            uraian: `Setoran Wajib Kas RW — ${labelBulan} (${ringkasanBayar})`,
+            kategori: getSetoranAutoKategori("rw"),
+            uraian: buildSetoranAutoUraian({
+              tujuan: "rw",
+              bulan: ym,
+              jumlahKk,
+            }),
             nominal: acc.totalRw,
             kepalaKeluargaId: null,
-            autoKey: `auto:rw:${ym}`,
+            autoKey: buildSetoranAutoKey("rw", ym),
           },
         ]);
       }
 
-      console.log(
-        `Berhasil mengisi transaksi kas, ${totalBulanIuranSeeded} bulan pembayaran_iuran, dan ${sortedYms.length * 2} baris potongan otomatis Rukem & RW!`
-      );
-
-      // 5d. Seed contoh status penyetoran fisik wajib (Sudah Disetor, Ada Susulan, & Belum Disetor)
+      // 5d. Seed contoh status pengingat penyetoran fisik wajib (Sudah Disetor, Ada Susulan, & Belum Disetor)
       const prev2Acc = monthlyDeductionMap.get(prev2Ym);
       const prev1Acc = monthlyDeductionMap.get(prev1Ym);
-      const seedSetoranRows = [];
+      const seedSetoranRows: Array<{
+        bulan: string;
+        tujuan: "rukem" | "rw";
+        nominalDisetor: number;
+        tanggalSetor: string;
+        penerima: string;
+        catatan: string;
+      }> = [];
 
       if (prev2Acc) {
         seedSetoranRows.push(
           {
             bulan: prev2Ym,
-            tujuan: "rukem" as const,
+            tujuan: "rukem",
             nominalDisetor: prev2Acc.totalRukem,
             tanggalSetor: `${prev2Ym}-28`,
             penerima: "Bpk. H. Sulaiman (Pengurus Rukem)",
@@ -464,7 +482,7 @@ async function main() {
           },
           {
             bulan: prev2Ym,
-            tujuan: "rw" as const,
+            tujuan: "rw",
             nominalDisetor: prev2Acc.totalRw,
             tanggalSetor: `${prev2Ym}-28`,
             penerima: "Ibu Rina (Bendahara RW 02)",
@@ -477,7 +495,7 @@ async function main() {
         seedSetoranRows.push(
           {
             bulan: prev1Ym,
-            tujuan: "rukem" as const,
+            tujuan: "rukem",
             nominalDisetor: prev1Acc.totalRukem,
             tanggalSetor: `${prev1Ym}-27`,
             penerima: "Bpk. H. Sulaiman (Pengurus Rukem)",
@@ -485,7 +503,7 @@ async function main() {
           },
           {
             bulan: prev1Ym,
-            tujuan: "rw" as const,
+            tujuan: "rw",
             nominalDisetor: Math.max(
               DEFAULT_ALOKASI_RW,
               prev1Acc.totalRw - DEFAULT_ALOKASI_RW
@@ -499,10 +517,11 @@ async function main() {
 
       if (seedSetoranRows.length > 0) {
         await db.insert(setoranWajib).values(seedSetoranRows);
-        console.log(
-          `Berhasil mengisi ${seedSetoranRows.length} contoh catatan penyetoran wajib Rukem & RW.`
-        );
       }
+
+      console.log(
+        `Berhasil mengisi transaksi kas, ${totalBulanIuranSeeded} bulan pembayaran_iuran, ${dueYms.length * 2} baris alokasi otomatis Rukem & RW, dan ${seedSetoranRows.length} catatan pengingat setoran wajib!`
+      );
     }
   } finally {
     // Selalu tutup koneksi dengan rapi

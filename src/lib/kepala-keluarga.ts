@@ -1,19 +1,24 @@
 import { and, eq, inArray, like, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  kategoriKas,
   kepalaKeluarga,
   pembayaranIuran,
   pengaturanIuran,
   transaksiKas,
 } from "@/db/schema";
 import {
+  buildSetoranAutoKey,
+  buildSetoranAutoUraian,
   DEFAULT_ALOKASI_RT,
   DEFAULT_ALOKASI_RUKEM,
   DEFAULT_ALOKASI_RW,
   DEFAULT_MULAI_BULAN,
   DEFAULT_TARIF_IURAN,
-  formatBulanLengkap,
+  getCurrentYearMonth,
+  getSetoranAutoKategori,
   isValidBulan,
+  resolveTanggalAutoBulan,
   type PengaturanAlokasiIuran,
 } from "./iuran";
 
@@ -23,13 +28,31 @@ type DbExecutor =
 
 let alokasiSchemaReady = false;
 let alokasiSchemaPromise: Promise<void> | null = null;
+let lastSyncedAutoYm: string | null = null;
+let monthRolloverSyncPromise: Promise<void> | null = null;
 
 /**
  * Memastikan kolom alokasi & potongan otomatis tersedia di database (idempoten, jalan sekali per proses)
  * sehingga aplikasi tetap berjalan mulus meskipun `npx drizzle-kit push` belum dijalankan.
  */
 export async function ensureAlokasiColumns(): Promise<void> {
-  if (alokasiSchemaReady) return;
+  if (alokasiSchemaReady) {
+    const currentYm = getCurrentYearMonth();
+    if (lastSyncedAutoYm !== currentYm) {
+      if (!monthRolloverSyncPromise) {
+        monthRolloverSyncPromise = (async () => {
+          try {
+            await syncSemuaPotonganIuran(db, currentYm);
+            lastSyncedAutoYm = currentYm;
+          } finally {
+            monthRolloverSyncPromise = null;
+          }
+        })();
+      }
+      await monthRolloverSyncPromise;
+    }
+    return;
+  }
   if (alokasiSchemaPromise) return alokasiSchemaPromise;
 
   alokasiSchemaPromise = (async () => {
@@ -135,24 +158,13 @@ export async function ensureAlokasiColumns(): Promise<void> {
       )
     );
 
-    // Perbarui format uraian lama ("Potongan Otomatis ... (X bln iuran)") bila masih ada di DB
+    // Sinkronkan baris otomatis (auto:rukem:* & auto:rw:*) per bulan iuran (bulan <= bulan berjalan)
     try {
-      const legacyAutoRows = await db
-        .select({ id: transaksiKas.id })
-        .from(transaksiKas)
-        .where(
-          and(
-            like(transaksiKas.autoKey, "auto:%"),
-            like(transaksiKas.uraian, "Potongan Otomatis %")
-          )
-        )
-        .limit(1);
-
-      if (legacyAutoRows.length > 0) {
-        await syncSemuaPotonganIuran(db);
-      }
+      const currentYm = getCurrentYearMonth();
+      await syncSemuaPotonganIuran(db, currentYm);
+      lastSyncedAutoYm = currentYm;
     } catch {
-      // Abaikan jika gagal memeriksa uraian lama
+      // Abaikan jika gagal menyinkronkan saat inisialisasi awal
     }
 
     alokasiSchemaReady = true;
@@ -282,6 +294,7 @@ async function upsertOrDeleteAutoRow(
         uraian: params.uraian,
         nominal: params.nominal,
         kepalaKeluargaId: null,
+        createdAt: new Date().toISOString(),
       })
       .where(eq(transaksiKas.id, primary.id));
 
@@ -308,17 +321,53 @@ async function upsertOrDeleteAutoRow(
 
 /**
  * Menyinkronkan 2 baris Kas Keluar otomatis (Alokasi Rukem & Alokasi RW)
- * untuk setiap bulan transaksi uang masuk (YYYY-MM) yang terpengaruh.
+ * berdasarkan bulan iuran (`pembayaran_iuran.bulan`) untuk setiap bulan yang terpengaruh.
+ *
+ * Aturan:
+ * - Hanya bulan iuran yang sudah tiba (`ym <= currentYm`) yang dibuat baris otomatisnya di Buku Kas.
+ * - Uang muka untuk bulan mendatang (`ym > currentYm`) TIDAK masuk ke bulan input dan belum muncul
+ *   di Buku Kas hingga bulan tersebut tiba.
+ * - Tanggal baris otomatis mengikuti tanggal inputan transaksi iuran terbaru di dalam bulan `ym`;
+ *   jika belum ada inputan di dalam bulan `ym` (uang muka dari bulan sebelumnya), dipakai tanggal 1 (`${ym}-01`).
+ * - Tab Setoran Wajib hanya berfungsi sebagai pengingat dan tidak memengaruhi baris otomatis ini.
  */
 export async function syncPotonganIuranBulanan(
   executor: DbExecutor,
-  ymList: string[]
+  ymList: string[],
+  currentYm: string = getCurrentYearMonth()
 ): Promise<void> {
   const uniqueYms = Array.from(
     new Set(ymList.map((ym) => ym.trim()).filter(isValidBulan))
   );
 
+  if (uniqueYms.length === 0) return;
+
+  let ensuredCategories = false;
+
   for (const ym of uniqueYms) {
+    const rukemKey = buildSetoranAutoKey("rukem", ym);
+    const rwKey = buildSetoranAutoKey("rw", ym);
+    const fallbackTanggalBulan = `${ym}-01`;
+
+    // Bulan mendatang (uang muka): jangan tampilkan di Buku Kas sebelum bulannya tiba
+    if (ym > currentYm) {
+      await upsertOrDeleteAutoRow(executor, {
+        autoKey: rukemKey,
+        tanggal: fallbackTanggalBulan,
+        kategori: getSetoranAutoKategori("rukem"),
+        uraian: "",
+        nominal: 0,
+      });
+      await upsertOrDeleteAutoRow(executor, {
+        autoKey: rwKey,
+        tanggal: fallbackTanggalBulan,
+        kategori: getSetoranAutoKategori("rw"),
+        uraian: "",
+        nominal: 0,
+      });
+      continue;
+    }
+
     const rows = await executor
       .select({
         tanggal: transaksiKas.tanggal,
@@ -332,81 +381,249 @@ export async function syncPotonganIuranBulanan(
         eq(pembayaranIuran.transaksiId, transaksiKas.id)
       )
       .where(
-        and(
-          eq(transaksiKas.tipe, "masuk"),
-          like(transaksiKas.tanggal, `${ym}-%`)
-        )
+        and(eq(transaksiKas.tipe, "masuk"), eq(pembayaranIuran.bulan, ym))
       );
 
-    const jumlahIuran = rows.length;
     const kkSet = new Set<number>();
+    const txDates: string[] = [];
     let totalRukem = 0;
     let totalRw = 0;
-    let latestTanggal = `${ym}-01`;
 
     for (const r of rows) {
       kkSet.add(r.kepalaKeluargaId);
+      txDates.push(r.tanggal);
       totalRukem += r.nominalRukem;
       totalRw += r.nominalRw;
-      if (r.tanggal > latestTanggal) {
-        latestTanggal = r.tanggal;
-      }
     }
 
+    const tanggalAuto = resolveTanggalAutoBulan(ym, txDates);
     const jumlahKk = kkSet.size;
-    const labelBulan = formatBulanLengkap(ym);
-    const ringkasanBayar = `${jumlahKk} KK • ${jumlahIuran}× iuran`;
+    if ((totalRukem > 0 || totalRw > 0) && !ensuredCategories) {
+      await executor
+        .insert(kategoriKas)
+        .values([
+          { nama: getSetoranAutoKategori("rukem"), tipe: "keluar" },
+          { nama: getSetoranAutoKategori("rw"), tipe: "keluar" },
+        ])
+        .onConflictDoNothing();
+      ensuredCategories = true;
+    }
 
     await upsertOrDeleteAutoRow(executor, {
-      autoKey: `auto:rukem:${ym}`,
-      tanggal: latestTanggal,
-      kategori: "Alokasi Rukem",
-      uraian: `Setoran Wajib Rukem — ${labelBulan} (${ringkasanBayar})`,
-      nominal: jumlahIuran > 0 ? totalRukem : 0,
+      autoKey: rukemKey,
+      tanggal: tanggalAuto,
+      kategori: getSetoranAutoKategori("rukem"),
+      uraian: buildSetoranAutoUraian({
+        tujuan: "rukem",
+        bulan: ym,
+        jumlahKk,
+      }),
+      nominal: rows.length > 0 ? totalRukem : 0,
     });
 
     await upsertOrDeleteAutoRow(executor, {
-      autoKey: `auto:rw:${ym}`,
-      tanggal: latestTanggal,
-      kategori: "Alokasi RW",
-      uraian: `Setoran Wajib Kas RW — ${labelBulan} (${ringkasanBayar})`,
-      nominal: jumlahIuran > 0 ? totalRw : 0,
+      autoKey: rwKey,
+      tanggal: tanggalAuto,
+      kategori: getSetoranAutoKategori("rw"),
+      uraian: buildSetoranAutoUraian({
+        tujuan: "rw",
+        bulan: ym,
+        jumlahKk,
+      }),
+      nominal: rows.length > 0 ? totalRw : 0,
     });
   }
 }
 
 /**
- * Menyinkronkan seluruh bulan yang pernah memiliki pembayaran iuran atau baris otomatis.
+ * Menyinkronkan seluruh bulan yang pernah memiliki pembayaran iuran atau baris otomatis
+ * agar 100% konsisten dengan `pembayaran_iuran.bulan` (hanya untuk `bulan <= currentYm`,
+ * tanggal mengikuti inputan terbaru di bulan tersebut atau `${ym}-01` untuk uang muka).
  */
 export async function syncSemuaPotonganIuran(
-  executor: DbExecutor
+  executor: DbExecutor,
+  currentYm: string = getCurrentYearMonth()
 ): Promise<void> {
-  const [txRows, autoRows] = await Promise.all([
+  const [payRows, existingAutoRows] = await Promise.all([
     executor
-      .select({ tanggal: transaksiKas.tanggal })
+      .select({
+        bulan: pembayaranIuran.bulan,
+        tanggal: transaksiKas.tanggal,
+        kepalaKeluargaId: pembayaranIuran.kepalaKeluargaId,
+        nominalRukem: pembayaranIuran.nominalRukem,
+        nominalRw: pembayaranIuran.nominalRw,
+      })
       .from(pembayaranIuran)
       .innerJoin(
         transaksiKas,
         eq(pembayaranIuran.transaksiId, transaksiKas.id)
-      ),
+      )
+      .where(eq(transaksiKas.tipe, "masuk")),
     executor
-      .select({ autoKey: transaksiKas.autoKey })
+      .select({
+        id: transaksiKas.id,
+        autoKey: transaksiKas.autoKey,
+        tanggal: transaksiKas.tanggal,
+        tipe: transaksiKas.tipe,
+        kategori: transaksiKas.kategori,
+        uraian: transaksiKas.uraian,
+        nominal: transaksiKas.nominal,
+        kepalaKeluargaId: transaksiKas.kepalaKeluargaId,
+      })
       .from(transaksiKas)
       .where(like(transaksiKas.autoKey, "auto:%")),
   ]);
 
-  const ymSet = new Set<string>();
-  for (const r of txRows) {
-    const ym = r.tanggal.slice(0, 7);
-    if (isValidBulan(ym)) ymSet.add(ym);
-  }
-  for (const a of autoRows) {
-    const parts = a.autoKey?.split(":");
-    const ym = parts?.[2];
-    if (ym && isValidBulan(ym)) ymSet.add(ym);
+  const byBulan = new Map<
+    string,
+    { kkIds: Set<number>; txDates: string[]; totalRukem: number; totalRw: number }
+  >();
+
+  for (const r of payRows) {
+    if (!isValidBulan(r.bulan) || r.bulan > currentYm) continue;
+    let acc = byBulan.get(r.bulan);
+    if (!acc) {
+      acc = { kkIds: new Set<number>(), txDates: [], totalRukem: 0, totalRw: 0 };
+      byBulan.set(r.bulan, acc);
+    }
+    acc.kkIds.add(r.kepalaKeluargaId);
+    acc.txDates.push(r.tanggal);
+    acc.totalRukem += r.nominalRukem;
+    acc.totalRw += r.nominalRw;
   }
 
-  if (ymSet.size > 0) {
-    await syncPotonganIuranBulanan(executor, Array.from(ymSet));
+  const expectedByKey = new Map<
+    string,
+    {
+      autoKey: string;
+      tanggal: string;
+      kategori: string;
+      uraian: string;
+      nominal: number;
+    }
+  >();
+
+  for (const [ym, acc] of byBulan) {
+    const tanggal = resolveTanggalAutoBulan(ym, acc.txDates);
+    const jumlahKk = acc.kkIds.size;
+    if (acc.totalRukem > 0) {
+      const autoKey = buildSetoranAutoKey("rukem", ym);
+      expectedByKey.set(autoKey, {
+        autoKey,
+        tanggal,
+        kategori: getSetoranAutoKategori("rukem"),
+        uraian: buildSetoranAutoUraian({ tujuan: "rukem", bulan: ym, jumlahKk }),
+        nominal: acc.totalRukem,
+      });
+    }
+    if (acc.totalRw > 0) {
+      const autoKey = buildSetoranAutoKey("rw", ym);
+      expectedByKey.set(autoKey, {
+        autoKey,
+        tanggal,
+        kategori: getSetoranAutoKategori("rw"),
+        uraian: buildSetoranAutoUraian({ tujuan: "rw", bulan: ym, jumlahKk }),
+        nominal: acc.totalRw,
+      });
+    }
+  }
+
+  const existingByKey = new Map<string, typeof existingAutoRows>();
+  const staleIds: number[] = [];
+
+  for (const row of existingAutoRows) {
+    const key = row.autoKey ?? "";
+    if (!expectedByKey.has(key)) {
+      staleIds.push(row.id);
+      continue;
+    }
+    const bucket = existingByKey.get(key);
+    if (bucket) bucket.push(row);
+    else existingByKey.set(key, [row]);
+  }
+
+  if (staleIds.length > 0) {
+    await executor
+      .delete(transaksiKas)
+      .where(inArray(transaksiKas.id, staleIds));
+  }
+
+  let needsCategorySeed = false;
+  for (const [key, expected] of expectedByKey) {
+    const matches = existingByKey.get(key) ?? [];
+    if (matches.length === 0) {
+      needsCategorySeed = true;
+      break;
+    }
+    const [primary] = matches;
+    if (
+      primary.tanggal !== expected.tanggal ||
+      primary.tipe !== "keluar" ||
+      primary.kategori !== expected.kategori ||
+      primary.uraian !== expected.uraian ||
+      primary.nominal !== expected.nominal ||
+      primary.kepalaKeluargaId !== null
+    ) {
+      needsCategorySeed = true;
+      break;
+    }
+  }
+
+  if (needsCategorySeed) {
+    await executor
+      .insert(kategoriKas)
+      .values([
+        { nama: getSetoranAutoKategori("rukem"), tipe: "keluar" },
+        { nama: getSetoranAutoKategori("rw"), tipe: "keluar" },
+      ])
+      .onConflictDoNothing();
+  }
+
+  for (const [key, expected] of expectedByKey) {
+    const matches = existingByKey.get(key) ?? [];
+    if (matches.length === 0) {
+      await executor.insert(transaksiKas).values({
+        tanggal: expected.tanggal,
+        tipe: "keluar",
+        kategori: expected.kategori,
+        uraian: expected.uraian,
+        nominal: expected.nominal,
+        kepalaKeluargaId: null,
+        autoKey: expected.autoKey,
+      });
+      continue;
+    }
+
+    const [primary, ...duplicates] = matches;
+    if (
+      primary.tanggal !== expected.tanggal ||
+      primary.tipe !== "keluar" ||
+      primary.kategori !== expected.kategori ||
+      primary.uraian !== expected.uraian ||
+      primary.nominal !== expected.nominal ||
+      primary.kepalaKeluargaId !== null
+    ) {
+      await executor
+        .update(transaksiKas)
+        .set({
+          tanggal: expected.tanggal,
+          tipe: "keluar",
+          kategori: expected.kategori,
+          uraian: expected.uraian,
+          nominal: expected.nominal,
+          kepalaKeluargaId: null,
+          createdAt: new Date().toISOString(),
+        })
+        .where(eq(transaksiKas.id, primary.id));
+    }
+
+    if (duplicates.length > 0) {
+      await executor.delete(transaksiKas).where(
+        inArray(
+          transaksiKas.id,
+          duplicates.map((d) => d.id)
+        )
+      );
+    }
   }
 }

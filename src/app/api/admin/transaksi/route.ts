@@ -91,7 +91,7 @@ export async function POST(request: Request) {
           }))
         );
 
-        await syncPotonganIuranBulanan(tx, [tanggal.slice(0, 7)]);
+        await syncPotonganIuranBulanan(tx, bulanIuran);
       }
 
       return insertedTx;

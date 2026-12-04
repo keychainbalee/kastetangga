@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
+  BellRing,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -93,6 +94,7 @@ export default function AdminSetoranWajibTab({
   const summary = useMemo(() => {
     let totalMenunggu = 0;
     let jumlahPosMenunggu = 0;
+    let totalMendatang = 0;
     let totalSudahDisetor = 0;
     let totalRealisasi = 0;
 
@@ -101,8 +103,12 @@ export default function AdminSetoranWajibTab({
         totalRealisasi += pos.realisasiNominal;
         totalSudahDisetor += pos.nominalDisetor;
         if (pos.sisaBelumDisetor > 0) {
-          totalMenunggu += pos.sisaBelumDisetor;
-          jumlahPosMenunggu += 1;
+          if (item.isFuture) {
+            totalMendatang += pos.sisaBelumDisetor;
+          } else {
+            totalMenunggu += pos.sisaBelumDisetor;
+            jumlahPosMenunggu += 1;
+          }
         }
       }
     }
@@ -110,10 +116,27 @@ export default function AdminSetoranWajibTab({
     return {
       totalMenunggu,
       jumlahPosMenunggu,
+      totalMendatang,
       totalSudahDisetor,
       totalRealisasi,
     };
   }, [rekapList]);
+
+  const pendingPosInFilteredYear = useMemo(() => {
+    let count = 0;
+    for (const item of rekapList) {
+      if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+        continue;
+      }
+      if (!item.isFuture) {
+        if (item.rukem.sisaBelumDisetor > 0) count += 1;
+        if (item.rw.sisaBelumDisetor > 0) count += 1;
+      }
+      if (item.rukem.status === "lebih_catat") count += 1;
+      if (item.rw.status === "lebih_catat") count += 1;
+    }
+    return count;
+  }, [rekapList, filterTahun]);
 
   const filteredRekap = useMemo(() => {
     return rekapList.filter((item) => {
@@ -121,12 +144,17 @@ export default function AdminSetoranWajibTab({
         return false;
       }
       const perluSetor =
-        item.rukem.sisaBelumDisetor > 0 ||
-        item.rw.sisaBelumDisetor > 0 ||
+        (!item.isFuture &&
+          (item.rukem.sisaBelumDisetor > 0 || item.rw.sisaBelumDisetor > 0)) ||
         item.rukem.status === "lebih_catat" ||
         item.rw.status === "lebih_catat";
+      const sudahSelesai =
+        !perluSetor &&
+        (!item.isFuture ||
+          (item.rukem.sisaBelumDisetor === 0 &&
+            item.rw.sisaBelumDisetor === 0));
       if (filterStatus === "belum_selesai" && !perluSetor) return false;
-      if (filterStatus === "selesai" && perluSetor) return false;
+      if (filterStatus === "selesai" && !sudahSelesai) return false;
       return true;
     });
   }, [rekapList, filterTahun, filterStatus]);
@@ -182,7 +210,12 @@ export default function AdminSetoranWajibTab({
     setConfirmCancelKey(null);
   };
 
-  const renderPosCard = (bulan: string, pos: SetoranPosDetail, jumlahKkTarget: number) => {
+  const renderPosCard = (
+    bulan: string,
+    pos: SetoranPosDetail,
+    jumlahKkTarget: number,
+    isFuture: boolean
+  ) => {
     const labelPos = pos.tujuan === "rukem" ? "Alokasi Rukem" : "Alokasi Kas RW";
     const tarifPos =
       pos.tujuan === "rukem"
@@ -215,13 +248,26 @@ export default function AdminSetoranWajibTab({
                 Sudah Disetor
               </Badge>
             )}
-            {pos.status === "belum_disetor" && (
-              <Badge variant="destructive" className="shrink-0">
-                Belum Disetor
-              </Badge>
-            )}
+            {pos.status === "belum_disetor" &&
+              (isFuture ? (
+                <Badge variant="sky" className="shrink-0">
+                  Periode Mendatang (Bayar di Muka)
+                </Badge>
+              ) : (
+                <Badge
+                  variant="destructive"
+                  className="shrink-0 inline-flex items-center gap-1"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                  Belum Disetor
+                </Badge>
+              ))}
             {pos.status === "ada_susulan" && (
-              <Badge variant="warning" className="shrink-0">
+              <Badge
+                variant="warning"
+                className="shrink-0 inline-flex items-center gap-1"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-900 animate-pulse" />
                 Susulan +{formatRupiah(pos.sisaBelumDisetor)}
               </Badge>
             )}
@@ -276,6 +322,22 @@ export default function AdminSetoranWajibTab({
                 "Tidak ada target KK pada bulan ini"
               )}
             </p>
+
+            {isFuture && pos.status === "belum_disetor" && (
+              <p className="text-[11px] text-sky-700 font-medium">
+                Tanda bayar di muka: baru masuk output Buku Kas saat bulan ini tiba.
+              </p>
+            )}
+            {!isFuture && pos.status === "belum_disetor" && (
+              <p className="text-[11px] text-rose-700 font-medium">
+                Pengingat: dana sudah dialokasikan di Buku Kas, silakan setor fisik ke pengurus.
+              </p>
+            )}
+            {pos.status === "ada_susulan" && (
+              <p className="text-[11px] text-amber-700 font-medium">
+                Pengingat: ada tambahan iuran susulan yang perlu diserahkan.
+              </p>
+            )}
           </div>
 
           {pos.setoranId !== null && (
@@ -382,6 +444,19 @@ export default function AdminSetoranWajibTab({
 
   return (
     <div className="space-y-5">
+      {/* Banner Pengingat Fungsi Tab Setoran Wajib */}
+      <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-950">
+        <BellRing className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          <strong>Pengingat Penyetoran Fisik:</strong> Status di tab ini hanya
+          berfungsi sebagai penanda &amp; catatan penyerahan uang ke pengurus
+          Rukem/RW dan <strong>tidak mengubah baris maupun saldo Buku Kas</strong>.
+          Uang muka bulan mendatang ditandai{" "}
+          <strong>Periode Mendatang (Bayar di Muka)</strong> dan otomatis masuk
+          output Buku Kas saat bulan tersebut tiba.
+        </p>
+      </div>
+
       {/* 1. Ringkasan 3 KPI Setoran Wajib */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <Card className="bg-amber-500 border-amber-500 text-white p-4 sm:p-5 shadow-sm space-y-1">
@@ -396,8 +471,10 @@ export default function AdminSetoranWajibTab({
           </p>
           <span className="text-xs text-amber-50 block">
             {summary.jumlahPosMenunggu > 0
-              ? `${summary.jumlahPosMenunggu} pos Rukem/RW belum tuntas`
-              : "Semua realisasi sudah disetor"}
+              ? `${summary.jumlahPosMenunggu} pos Rukem/RW periode berjalan/lewat`
+              : "Semua periode berjalan sudah disetor"}
+            {summary.totalMendatang > 0 &&
+              ` • +${formatRupiah(summary.totalMendatang)} periode mendatang`}
           </span>
         </Card>
 
@@ -460,21 +537,41 @@ export default function AdminSetoranWajibTab({
                 { key: "belum_selesai", label: "Perlu Disetor" },
                 { key: "selesai", label: "Selesai" },
               ] as const
-            ).map((opt) => (
-              <Button
-                key={opt.key}
-                type="button"
-                size="xs"
-                variant={filterStatus === opt.key ? "default" : "ghost"}
-                onClick={() => {
-                  setFilterStatus(opt.key);
-                  setCurrentPage(1);
-                }}
-                className="rounded-lg"
-              >
-                {opt.label}
-              </Button>
-            ))}
+            ).map((opt) => {
+              const showPendingIndicator =
+                opt.key === "belum_selesai" && pendingPosInFilteredYear > 0;
+              return (
+                <Button
+                  key={opt.key}
+                  type="button"
+                  size="xs"
+                  variant={filterStatus === opt.key ? "default" : "ghost"}
+                  onClick={() => {
+                    setFilterStatus(opt.key);
+                    setCurrentPage(1);
+                  }}
+                  className="rounded-lg gap-1.5"
+                >
+                  <span>{opt.label}</span>
+                  {showPendingIndicator && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        filterStatus === opt.key
+                          ? "bg-white text-amber-600"
+                          : "bg-amber-500 text-white"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                          filterStatus === opt.key ? "bg-amber-500" : "bg-white"
+                        }`}
+                      />
+                      {pendingPosInFilteredYear}
+                    </span>
+                  )}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
@@ -501,12 +598,19 @@ export default function AdminSetoranWajibTab({
               <Card key={item.bulan} className="overflow-hidden">
                 <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-sky-50/40">
                   <div>
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      {formatBulanLengkap(item.bulan)}
-                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-extrabold text-slate-900">
+                        {formatBulanLengkap(item.bulan)}
+                      </h3>
+                      {item.isFuture && (
+                        <Badge variant="sky" className="text-[11px]">
+                          Periode Mendatang
+                        </Badge>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-600 mt-0.5">
-                      <strong>{item.jumlahBulanIuranMasuk}</strong> bulan iuran
-                      diterima • Target{" "}
+                      <strong>{item.jumlahBulanIuranMasuk} KK</strong> sudah
+                      bayar iuran bulan ini • Target{" "}
                       <strong>{item.jumlahKkTarget} KK</strong> wajib • Total
                       realisasi setoran:{" "}
                       <strong className="text-slate-900">
@@ -516,7 +620,11 @@ export default function AdminSetoranWajibTab({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {totalSisaBulan > 0 ? (
+                    {item.isFuture && totalSisaBulan > 0 ? (
+                      <Badge variant="sky">
+                        Bayar di muka: {formatRupiah(totalSisaBulan)}
+                      </Badge>
+                    ) : totalSisaBulan > 0 ? (
                       <Badge variant="warning">
                         Belum disetor: {formatRupiah(totalSisaBulan)}
                       </Badge>
@@ -530,8 +638,18 @@ export default function AdminSetoranWajibTab({
 
                 <div className="p-4 sm:p-5 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {renderPosCard(item.bulan, item.rukem, item.jumlahKkTarget)}
-                    {renderPosCard(item.bulan, item.rw, item.jumlahKkTarget)}
+                    {renderPosCard(
+                      item.bulan,
+                      item.rukem,
+                      item.jumlahKkTarget,
+                      item.isFuture
+                    )}
+                    {renderPosCard(
+                      item.bulan,
+                      item.rw,
+                      item.jumlahKkTarget,
+                      item.isFuture
+                    )}
                   </div>
 
                   {/* Accordion Rincian KK Penyumbang Bulan Ini */}
@@ -570,8 +688,18 @@ export default function AdminSetoranWajibTab({
                                   </span>
                                 </div>
                                 <p className="text-[11px] text-slate-500">
-                                  {k.blok} • {k.namaRumah} • {k.jumlahBulan} bln (
-                                  {k.bulanIuran.map(formatBulanSingkat).join(", ")})
+                                  {k.blok} • {k.namaRumah} •{" "}
+                                  {k.bulanIuran.map(formatBulanSingkat).join(", ")}
+                                  {k.sifatBayar === "bayar_di_muka" && (
+                                    <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">
+                                      Bayar di muka
+                                    </span>
+                                  )}
+                                  {k.sifatBayar === "susulan" && (
+                                    <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
+                                      Susulan
+                                    </span>
+                                  )}
                                 </p>
                                 <div className="flex items-center justify-between pt-1 font-semibold">
                                   <span className="text-rose-700">
@@ -619,10 +747,29 @@ export default function AdminSetoranWajibTab({
                                       </span>
                                     </td>
                                     <td className="py-2 px-3 text-slate-600">
-                                      {k.jumlahBulan} bln:{" "}
-                                      {k.bulanIuran
-                                        .map(formatBulanSingkat)
-                                        .join(", ")}
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span>
+                                          {k.bulanIuran
+                                            .map(formatBulanSingkat)
+                                            .join(", ")}
+                                        </span>
+                                        {k.sifatBayar === "bayar_di_muka" && (
+                                          <Badge
+                                            variant="sky"
+                                            className="text-[10px] py-0"
+                                          >
+                                            Bayar di muka
+                                          </Badge>
+                                        )}
+                                        {k.sifatBayar === "susulan" && (
+                                          <Badge
+                                            variant="warning"
+                                            className="text-[10px] py-0"
+                                          >
+                                            Susulan
+                                          </Badge>
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="py-2 px-3 text-right font-bold text-rose-700 whitespace-nowrap">
                                       {formatRupiah(k.nominalRukem)}

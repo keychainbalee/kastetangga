@@ -87,7 +87,7 @@ export default function AdminPengaturanIuranTab({
                   Pengaturan Pembagian Iuran & Potongan Otomatis
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Setiap pembayaran iuran warga otomatis dipotong ke pos Rukem & RW, sisanya bersih di Kas RT.
+                  Setiap pembayaran iuran warga otomatis dialokasikan ke pos Kas RT, Rukem, & RW per bulan iuran. Kas Keluar otomatis muncul per bulan saat bulannya tiba (uang muka bulan depan baru keluar saat bulannya tiba).
                 </p>
               </div>
             </div>
@@ -197,7 +197,7 @@ export default function AdminPengaturanIuranTab({
               {formatRupiah(rekapAlokasi.akumulasiRukem)}
             </p>
             <span className="text-[11px] text-slate-500 block">
-              Otomatis dipotong di Buku Kas
+              Otomatis keluar di Buku Kas per bulan iuran
             </span>
           </div>
 
@@ -209,7 +209,7 @@ export default function AdminPengaturanIuranTab({
               {formatRupiah(rekapAlokasi.akumulasiRw)}
             </p>
             <span className="text-[11px] text-slate-500 block">
-              Otomatis dipotong di Buku Kas
+              Otomatis keluar di Buku Kas per bulan iuran
             </span>
           </div>
         </div>
