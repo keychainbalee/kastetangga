@@ -5,6 +5,7 @@ import { db } from "@/db";
 import {
   kategoriKas,
   kepalaKeluarga,
+  metodePembayaran,
   pembayaranIuran,
   pengaturanIuran,
   setoranWajib,
@@ -21,6 +22,10 @@ import {
   type PengaturanAlokasiIuran,
 } from "@/lib/iuran";
 import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
+import {
+  buildKonfirmasiWaConfig,
+  type MetodePembayaranItem,
+} from "@/lib/pembayaran-config";
 import AdminAccessDenied from "@/components/AdminAccessDenied";
 import AdminDashboardClient from "@/components/AdminDashboardClient";
 
@@ -106,9 +111,23 @@ async function fetchAdminDashboardData() {
         alokasiRukem: pengaturanIuran.alokasiRukem,
         alokasiRw: pengaturanIuran.alokasiRw,
         mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
+        waNamaPenerima: pengaturanIuran.waNamaPenerima,
+        waJabatan: pengaturanIuran.waJabatan,
+        waNomor: pengaturanIuran.waNomor,
       })
       .from(pengaturanIuran)
       .limit(1),
+    db
+      .select({
+        id: metodePembayaran.id,
+        jenis: metodePembayaran.jenis,
+        provider: metodePembayaran.provider,
+        nomor: metodePembayaran.nomor,
+        atasNama: metodePembayaran.atasNama,
+        aktif: metodePembayaran.aktif,
+      })
+      .from(metodePembayaran)
+      .orderBy(asc(metodePembayaran.jenis), asc(metodePembayaran.id)),
   ]);
 }
 
@@ -183,6 +202,7 @@ export default async function AdminPage() {
     pembayaranRows,
     setoranRows,
     pengaturanRows,
+    metodeRows,
   ] = batchResult;
 
   const rawPengaturan = pengaturanRows[0];
@@ -210,6 +230,18 @@ export default async function AdminPage() {
         mulaiPeriodeBulan: DEFAULT_MULAI_BULAN,
       };
 
+  const konfirmasiWa = buildKonfirmasiWaConfig(rawPengaturan);
+  const metodePembayaranList: MetodePembayaranItem[] = metodeRows.map(
+    (row) => ({
+      id: row.id,
+      jenis: row.jenis,
+      provider: row.provider,
+      nomor: row.nomor,
+      atasNama: row.atasNama,
+      aktif: row.aktif === 1,
+    })
+  );
+
   return (
     <AdminDashboardClient
       currentUser={session}
@@ -220,6 +252,8 @@ export default async function AdminPage() {
       pembayaranIuranList={pembayaranRows}
       setoranWajibList={setoranRows}
       pengaturanIuran={pengaturanIuranData}
+      metodePembayaranList={metodePembayaranList}
+      konfirmasiWa={konfirmasiWa}
     />
   );
 }

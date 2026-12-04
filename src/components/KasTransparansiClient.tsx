@@ -21,6 +21,10 @@ import {
   type KasIuranSkemaInfo,
   type KasTunggakanKkItem,
 } from "@/components/kas/types";
+import type {
+  KonfirmasiWaConfig,
+  MetodePembayaranItem,
+} from "@/lib/pembayaran-config";
 
 const KasTunggakanTab = dynamic(
   () => import("@/components/KasTunggakanTab"),
@@ -60,6 +64,8 @@ interface KasTransparansiClientProps {
   tunggakanList: KasTunggakanKkItem[];
   iuranSkema: KasIuranSkemaInfo;
   currentYm: string;
+  metodePembayaranList: MetodePembayaranItem[];
+  konfirmasiWa: KonfirmasiWaConfig;
 }
 
 export default function KasTransparansiClient({
@@ -73,6 +79,8 @@ export default function KasTransparansiClient({
   tunggakanList,
   iuranSkema,
   currentYm,
+  metodePembayaranList,
+  konfirmasiWa,
 }: KasTransparansiClientProps) {
   const [activeTab, setActiveTab] = useState<KasTabKey>("arus_kas");
 
@@ -206,7 +214,10 @@ export default function KasTransparansiClient({
           tunggakanList={tunggakanList}
           currentYm={currentYm}
         />
-        <KasPembayaranTab />
+        <KasPembayaranTab
+          metodeList={metodePembayaranList}
+          konfirmasiWa={konfirmasiWa}
+        />
       </TabsContent>
     </Tabs>
   );

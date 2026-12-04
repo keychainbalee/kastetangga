@@ -3,10 +3,12 @@ import { db } from "@/db";
 import {
   kategoriKas,
   kepalaKeluarga,
+  metodePembayaran,
   pembayaranIuran,
   pengaturanIuran,
   transaksiKas,
 } from "@/db/schema";
+import { DEFAULT_REKENING_BANK } from "./pembayaran-config";
 import {
   buildSetoranAutoKey,
   buildSetoranAutoUraian,
@@ -101,6 +103,18 @@ export async function ensureAlokasiColumns(): Promise<void> {
             name: "alokasi_rw",
             ddl: "ALTER TABLE pengaturan_iuran ADD COLUMN alokasi_rw integer NOT NULL DEFAULT 3000",
           },
+          {
+            name: "wa_nama_penerima",
+            ddl: "ALTER TABLE pengaturan_iuran ADD COLUMN wa_nama_penerima text NOT NULL DEFAULT 'Irfan Pambudi'",
+          },
+          {
+            name: "wa_jabatan",
+            ddl: "ALTER TABLE pengaturan_iuran ADD COLUMN wa_jabatan text NOT NULL DEFAULT 'Bendahara Kas RT 05'",
+          },
+          {
+            name: "wa_nomor",
+            ddl: "ALTER TABLE pengaturan_iuran ADD COLUMN wa_nomor text NOT NULL DEFAULT '0895-2484-0719'",
+          },
         ],
       },
     ];
@@ -157,6 +171,52 @@ export async function ensureAlokasiColumns(): Promise<void> {
         `CREATE UNIQUE INDEX IF NOT EXISTS setoran_wajib_bulan_tujuan_idx ON setoran_wajib (bulan, tujuan)`
       )
     );
+
+    // Pastikan tabel metode_pembayaran tersedia; isi rekening default hanya jika tabel baru pertama kali dibuat
+    let metodeTableExisted = false;
+    try {
+      const existingTbl = await db.all<{ name: string }>(
+        sql.raw(
+          `SELECT name FROM sqlite_master WHERE type='table' AND name='metode_pembayaran'`
+        )
+      );
+      metodeTableExisted = existingTbl.length > 0;
+    } catch {
+      metodeTableExisted = false;
+    }
+
+    await db.run(
+      sql.raw(`CREATE TABLE IF NOT EXISTS metode_pembayaran (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        jenis text NOT NULL,
+        provider text NOT NULL,
+        nomor text NOT NULL,
+        atas_nama text NOT NULL,
+        aktif integer NOT NULL DEFAULT 1,
+        created_at text,
+        updated_at text
+      )`)
+    );
+
+    if (!metodeTableExisted) {
+      try {
+        const countRows = await db
+          .select({ id: metodePembayaran.id })
+          .from(metodePembayaran)
+          .limit(1);
+        if (countRows.length === 0) {
+          await db.insert(metodePembayaran).values({
+            jenis: DEFAULT_REKENING_BANK.jenis,
+            provider: DEFAULT_REKENING_BANK.provider,
+            nomor: DEFAULT_REKENING_BANK.nomor,
+            atasNama: DEFAULT_REKENING_BANK.atasNama,
+            aktif: 1,
+          });
+        }
+      } catch {
+        // Abaikan jika gagal mengisi default awal
+      }
+    }
 
     // Sinkronkan baris otomatis (auto:rukem:* & auto:rw:*) per bulan iuran (bulan <= bulan berjalan)
     try {
