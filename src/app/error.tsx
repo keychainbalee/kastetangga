@@ -15,7 +15,9 @@ export default function GlobalSegmentError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Terjadi kesalahan pada halaman:", error);
+    if (process.env.NODE_ENV === "development") {
+      console.error("Terjadi kesalahan pada halaman:", error);
+    }
   }, [error]);
 
   return (

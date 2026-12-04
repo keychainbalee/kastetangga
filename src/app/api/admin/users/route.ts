@@ -5,45 +5,40 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
+import { checkBurstRateLimit, getClientIp } from "@/lib/rate-limit";
+import { parseJsonObject, validateCreateUserInput } from "@/lib/validators";
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
 
+  const burst = checkBurstRateLimit(
+    `admin:users:${getClientIp(request)}`,
+    30,
+    60_000
+  );
+  if (!burst.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak permintaan. Coba lagi sebentar lagi." },
+      { status: 429, headers: { "Retry-After": String(burst.retryAfterSeconds) } }
+    );
+  }
+
   try {
-    const body = (await request.json()) as {
-      nama?: string;
-      username?: string;
-      password?: string;
-      role?: string;
-    };
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
 
-    const nama = body.nama?.trim() ?? "";
-    const username = body.username?.trim().toLowerCase() ?? "";
-    const password = body.password ?? "";
-    const role = body.role;
+    const validation = validateCreateUserInput(parsedBody.data);
+    if (!validation.data) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
 
-    if (!nama) {
-      return NextResponse.json({ error: "Nama lengkap wajib diisi." }, { status: 400 });
-    }
-    if (!/^[a-z0-9_.-]{3,30}$/.test(username)) {
-      return NextResponse.json(
-        { error: "Username harus 3-30 karakter (huruf kecil, angka, titik, atau garis bawah)." },
-        { status: 400 }
-      );
-    }
-    if (password.length < 6) {
-      return NextResponse.json(
-        { error: "Kata sandi minimal 6 karakter." },
-        { status: 400 }
-      );
-    }
-    if (role !== "admin" && role !== "user") {
-      return NextResponse.json(
-        { error: "Role harus 'admin' atau 'user'." },
-        { status: 400 }
-      );
-    }
+    const { nama, username, password, role } = validation.data;
 
     const existing = await db
       .select({ id: users.id })

@@ -10,7 +10,9 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Kesalahan fatal aplikasi:", error);
+    if (process.env.NODE_ENV === "development") {
+      console.error("Kesalahan fatal aplikasi:", error);
+    }
   }, [error]);
 
   return (
@@ -44,6 +46,7 @@ export default function GlobalError({
             >
               Muat Ulang Aplikasi
             </button>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
             <a
               href="/"
               className="flex-1 px-4 py-2.5 rounded-xl bg-white hover:bg-[#ebf6fc] border border-[#a8d9f0] text-[#004668] text-sm font-semibold transition-colors"

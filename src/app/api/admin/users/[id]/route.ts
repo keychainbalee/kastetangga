@@ -4,11 +4,11 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-
-function parseId(rawId: string): number | null {
-  const num = Number(rawId);
-  return Number.isInteger(num) && num > 0 ? num : null;
-}
+import {
+  parseJsonObject,
+  parsePositiveIntId,
+  validateUpdateUserRoleInput,
+} from "@/lib/validators";
 
 export async function PATCH(
   request: Request,
@@ -18,22 +18,28 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const userId = parseId(id);
+  const userId = parsePositiveIntId(id);
   if (!userId) {
     return NextResponse.json({ error: "ID pengguna tidak valid." }, { status: 400 });
   }
 
   try {
-    const body = (await request.json()) as { role?: string };
-    if (body.role !== "admin" && body.role !== "user") {
+    const parsedBody = await parseJsonObject(request, 4096);
+    if (!parsedBody.data) {
       return NextResponse.json(
-        { error: "Role harus 'admin' atau 'user'." },
-        { status: 400 }
+        { error: parsedBody.error },
+        { status: parsedBody.status }
       );
     }
 
+    const validation = validateUpdateUserRoleInput(parsedBody.data);
+    if (!validation.data) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+    const { role } = validation.data;
+
     // Mencegah admin menurunkan role akun sendiri agar tidak terkunci keluar
-    if (userId === auth.session.userId && body.role !== "admin") {
+    if (userId === auth.session.userId && role !== "admin") {
       return NextResponse.json(
         { error: "Tidak dapat mengubah role akun Anda sendiri yang sedang aktif." },
         { status: 400 }
@@ -42,7 +48,7 @@ export async function PATCH(
 
     const [updated] = await db
       .update(users)
-      .set({ role: body.role })
+      .set({ role })
       .where(eq(users.id, userId))
       .returning({
         id: users.id,
@@ -78,7 +84,7 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const userId = parseId(id);
+  const userId = parsePositiveIntId(id);
   if (!userId) {
     return NextResponse.json({ error: "ID pengguna tidak valid." }, { status: 400 });
   }

@@ -1,16 +1,19 @@
 import * as dotenv from "dotenv";
 import { createClient } from "@libsql/client";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import {
   kategoriKas,
   kepalaKeluarga,
   pembayaranIuran,
   pengaturanIuran,
+  rateLimits,
   setoranWajib,
   transaksiKas,
   users,
 } from "./schema";
 import { hashPassword } from "../lib/password";
+import { validateCreateUserInput } from "../lib/validators";
 import {
   addMonths,
   buildSetoranAutoKey,
@@ -35,8 +38,15 @@ interface SeedIuranTxSpec {
 }
 
 async function main() {
+  const dbUrl = process.env.TURSO_DATABASE_URL?.trim();
+  if (!dbUrl) {
+    throw new Error(
+      "Variabel lingkungan TURSO_DATABASE_URL belum diatur di file .env"
+    );
+  }
+
   const client = createClient({
-    url: process.env.TURSO_DATABASE_URL!,
+    url: dbUrl,
     authToken: process.env.TURSO_AUTH_TOKEN,
   });
 
@@ -55,11 +65,96 @@ async function main() {
 
   try {
     const isReset = process.argv.includes("--reset");
+    const isSyncAdminOnly = process.argv.includes("--sync-admin");
+
+    // Pastikan tabel pendukung terbaru tersedia (aman jika drizzle-kit push belum dijalankan)
+    await db.run(
+      sql.raw(`CREATE TABLE IF NOT EXISTS rate_limits (
+        key text PRIMARY KEY NOT NULL,
+        count integer NOT NULL DEFAULT 0,
+        reset_at integer NOT NULL,
+        blocked_until integer NOT NULL DEFAULT 0
+      )`)
+    );
+    await db.run(
+      sql.raw(`CREATE TABLE IF NOT EXISTS setoran_wajib (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        bulan text NOT NULL,
+        tujuan text NOT NULL,
+        nominal_disetor integer NOT NULL,
+        tanggal_setor text NOT NULL,
+        penerima text,
+        catatan text,
+        updated_at text
+      )`)
+    );
+    await db.run(
+      sql.raw(
+        `CREATE UNIQUE INDEX IF NOT EXISTS setoran_wajib_bulan_tujuan_idx ON setoran_wajib (bulan, tujuan)`
+      )
+    );
+
+    // Validasi kredensial admin dari .env memakai aturan keamanan backend yang sama
+    const adminValidation = validateCreateUserInput({
+      nama: process.env.SEED_ADMIN_NAME ?? "",
+      username: process.env.SEED_ADMIN_USERNAME ?? "",
+      password: process.env.SEED_ADMIN_PASSWORD ?? "",
+      role: "admin",
+    });
+
+    if (!adminValidation.data) {
+      throw new Error(
+        `Konfigurasi SEED_ADMIN_* di .env tidak valid: ${adminValidation.error}`
+      );
+    }
+
+    const adminData = adminValidation.data;
+
+    // Mode khusus --sync-admin: hanya memperbarui nama/password/role akun admin dari .env tanpa menyentuh data lain
+    if (isSyncAdminOnly) {
+      const [existingAdmin] = await db
+        .select({ id: users.id, username: users.username })
+        .from(users)
+        .where(eq(users.username, adminData.username))
+        .limit(1);
+
+      if (existingAdmin) {
+        await db
+          .update(users)
+          .set({
+            nama: adminData.nama,
+            passwordHash: hashPassword(adminData.password),
+            role: "admin",
+          })
+          .where(eq(users.id, existingAdmin.id));
+        console.log(
+          `Password & profil akun admin "${adminData.username}" berhasil diperbarui dari .env.`
+        );
+      } else {
+        await db.insert(users).values({
+          nama: adminData.nama,
+          username: adminData.username,
+          passwordHash: hashPassword(adminData.password),
+          role: "admin",
+        });
+        console.log(
+          `Akun admin "${adminData.username}" belum ada dan berhasil dibuat dari .env.`
+        );
+      }
+
+      // Bersihkan lockout rate limit untuk akun admin agar langsung bisa login
+      await db
+        .delete(rateLimits)
+        .where(eq(rateLimits.key, `login:user:${adminData.username}`));
+
+      return;
+    }
 
     if (isReset) {
       console.log(
-        "Menghapus data lama di tabel setoran_wajib, pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
+        "Menghapus data lama di tabel rate_limits, setoran_wajib, pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
       );
+      await db.delete(rateLimits);
       await db.delete(setoranWajib);
       await db.delete(pembayaranIuran);
       await db.delete(transaksiKas);
@@ -69,33 +164,67 @@ async function main() {
       await db.delete(users);
     }
 
-    // 1. Seed tabel users (role admin & user)
-    const existingUsers = await db.select().from(users).limit(1);
+    // 1. Seed tabel users (role admin & user) — atau sinkronkan akun admin dari .env bila tabel sudah terisi
+    const existingUsers = await db.select({ id: users.id }).from(users).limit(1);
     if (existingUsers.length > 0) {
-      console.log("Tabel users sudah berisi data. Seeding users dilewati.");
-    } else {
-      const adminNama = process.env.SEED_ADMIN_NAME?.trim();
-      const adminUsername = process.env.SEED_ADMIN_USERNAME?.trim().toLowerCase();
-      const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+      const [existingAdmin] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.username, adminData.username))
+        .limit(1);
 
-      if (!adminNama || !adminUsername || !adminPassword) {
+      if (existingAdmin) {
+        await db
+          .update(users)
+          .set({
+            nama: adminData.nama,
+            passwordHash: hashPassword(adminData.password),
+            role: "admin",
+          })
+          .where(eq(users.id, existingAdmin.id));
+        await db
+          .delete(rateLimits)
+          .where(eq(rateLimits.key, `login:user:${adminData.username}`));
+        console.log(
+          `Tabel users sudah berisi data. Akun admin "${adminData.username}" disinkronkan dengan .env.`
+        );
+      } else {
+        await db.insert(users).values({
+          nama: adminData.nama,
+          username: adminData.username,
+          passwordHash: hashPassword(adminData.password),
+          role: "admin",
+        });
+        console.log(
+          `Tabel users sudah berisi data. Akun admin baru "${adminData.username}" ditambahkan dari .env.`
+        );
+      }
+    } else {
+      const userValidation = validateCreateUserInput({
+        nama: "Warga RT 05",
+        username: "warga",
+        password: process.env.SEED_USER_PASSWORD || "WargaRT05#2026!",
+        role: "user",
+      });
+
+      if (!userValidation.data) {
         throw new Error(
-          "Variabel SEED_ADMIN_NAME, SEED_ADMIN_USERNAME, dan SEED_ADMIN_PASSWORD wajib diatur di file .env"
+          `Konfigurasi SEED_USER_PASSWORD tidak valid: ${userValidation.error}`
         );
       }
 
       console.log("Mengisi data awal akun user & admin ke Turso...");
       await db.insert(users).values([
         {
-          nama: adminNama,
-          username: adminUsername,
-          passwordHash: hashPassword(adminPassword),
+          nama: adminData.nama,
+          username: adminData.username,
+          passwordHash: hashPassword(adminData.password),
           role: "admin",
         },
         {
-          nama: "Warga RT 05",
-          username: "warga",
-          passwordHash: hashPassword("warga123"),
+          nama: userValidation.data.nama,
+          username: userValidation.data.username,
+          passwordHash: hashPassword(userValidation.data.password),
           role: "user",
         },
       ]);

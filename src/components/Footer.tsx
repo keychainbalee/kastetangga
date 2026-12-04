@@ -35,7 +35,7 @@ export default function Footer() {
         </div>
       </div>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 mt-8 pt-6 border-t border-sky-200/60 text-xs text-center text-slate-500">
-        &copy; {new Date().getFullYear()} Pengurus RT 05 / RW 02. Dikelola terbuka untuk warga.
+        &copy; {new Date().getFullYear()} Pengurus RT 05 / RW 07. Dikelola terbuka untuk warga.
       </div>
     </footer>
   );

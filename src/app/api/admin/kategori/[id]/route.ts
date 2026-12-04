@@ -4,12 +4,11 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kategoriKas } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-import { validateKategoriInput } from "@/lib/validators";
-
-function parseId(rawId: string): number | null {
-  const num = Number(rawId);
-  return Number.isInteger(num) && num > 0 ? num : null;
-}
+import {
+  parseJsonObject,
+  parsePositiveIntId,
+  validateKategoriInput,
+} from "@/lib/validators";
 
 export async function PATCH(
   request: Request,
@@ -19,14 +18,21 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const kategoriId = parseId(id);
+  const kategoriId = parsePositiveIntId(id);
   if (!kategoriId) {
     return NextResponse.json({ error: "ID kategori tidak valid." }, { status: 400 });
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateKategoriInput(body);
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateKategoriInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
@@ -86,7 +92,7 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const kategoriId = parseId(id);
+  const kategoriId = parsePositiveIntId(id);
   if (!kategoriId) {
     return NextResponse.json({ error: "ID kategori tidak valid." }, { status: 400 });
   }

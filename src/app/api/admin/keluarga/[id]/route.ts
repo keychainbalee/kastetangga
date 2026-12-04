@@ -8,12 +8,11 @@ import {
   ensureAlokasiColumns,
   syncPotonganIuranBulanan,
 } from "@/lib/kepala-keluarga";
-import { validateKepalaKeluargaInput } from "@/lib/validators";
-
-function parseId(rawId: string): number | null {
-  const num = Number(rawId);
-  return Number.isInteger(num) && num > 0 ? num : null;
-}
+import {
+  parseJsonObject,
+  parsePositiveIntId,
+  validateKepalaKeluargaInput,
+} from "@/lib/validators";
 
 export async function PATCH(
   request: Request,
@@ -23,14 +22,21 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const keluargaId = parseId(id);
+  const keluargaId = parsePositiveIntId(id);
   if (!keluargaId) {
     return NextResponse.json({ error: "ID kepala keluarga tidak valid." }, { status: 400 });
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateKepalaKeluargaInput(body);
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateKepalaKeluargaInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
@@ -69,7 +75,7 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const keluargaId = parseId(id);
+  const keluargaId = parsePositiveIntId(id);
   if (!keluargaId) {
     return NextResponse.json({ error: "ID kepala keluarga tidak valid." }, { status: 400 });
   }

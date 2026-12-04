@@ -24,11 +24,20 @@ interface SessionTokenPayload {
 }
 
 function getAuthSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    process.env.TURSO_AUTH_TOKEN ||
-    "wargakas-rt05-dev-secret-key"
-  );
+  const envSecret =
+    process.env.AUTH_SECRET?.trim() || process.env.TURSO_AUTH_TOKEN?.trim();
+
+  if (envSecret) {
+    return envSecret;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "AUTH_SECRET wajib diatur pada lingkungan production untuk menandatangani sesi."
+    );
+  }
+
+  return "wargakas-rt05-dev-secret-key";
 }
 
 function signPayload(encodedPayload: string): string {
@@ -77,7 +86,10 @@ export function verifySessionToken(token: string): SessionTokenPayload | null {
 
     if (
       typeof decoded.userId !== "number" ||
+      !Number.isInteger(decoded.userId) ||
+      decoded.userId <= 0 ||
       typeof decoded.exp !== "number" ||
+      !Number.isFinite(decoded.exp) ||
       decoded.exp < Date.now()
     ) {
       return null;

@@ -4,8 +4,13 @@ import ExcelJS from "exceljs";
 import { db } from "@/db";
 import { kepalaKeluarga, pembayaranIuran, transaksiKas } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-import { formatBulanLengkap, isValidBulan } from "@/lib/iuran";
+import { formatBulanLengkap } from "@/lib/iuran";
 import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
+import {
+  hasUnsafeControlChars,
+  isValidIsoDate,
+  isValidYearMonthInRange,
+} from "@/lib/validators";
 
 export const runtime = "nodejs";
 
@@ -104,6 +109,16 @@ function sanitizeFileSegment(val: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Mencegah Excel Formula Injection (=, +, -, @, tab, CR di awal sel teks).
+ */
+function safeExcelText(val: string): string {
+  if (/^[=+\-@\t\r]/.test(val)) {
+    return `'${val}`;
+  }
+  return val;
 }
 
 function styleHeaderRow(row: ExcelJS.Row, colCount: number) {
@@ -214,8 +229,8 @@ async function buildIuranMatriksWorkbook(tahun: string, blokParam: string) {
       const row = sheet.getRow(rowNum);
       row.values = [
         idx + 1,
-        kk.namaKepalaKeluarga,
-        `${kk.namaRumah} / ${kk.blok}`,
+        safeExcelText(kk.namaKepalaKeluarga),
+        safeExcelText(`${kk.namaRumah} / ${kk.blok}`),
         ...monthValues,
       ];
       row.height = 21;
@@ -427,9 +442,9 @@ async function buildTransparansiWorkbook(params: {
       excelRow.values = [
         idx + 1,
         row.tanggal,
-        row.kategori,
-        row.uraian,
-        kkText,
+        safeExcelText(row.kategori),
+        safeExcelText(row.uraian),
+        kkText === "-" ? "-" : safeExcelText(kkText),
         row.tipe === "masuk" ? row.nominal : null,
         row.tipe === "keluar" ? row.nominal : null,
         row.runningSaldo,
@@ -661,9 +676,15 @@ export async function GET(request: Request) {
       const tahun = (url.searchParams.get("tahun") ?? defaultYear).trim();
       const blok = (url.searchParams.get("blok") ?? "semua").trim();
 
-      if (!/^\d{4}$/.test(tahun)) {
+      if (!/^\d{4}$/.test(tahun) || Number(tahun) < 2000 || Number(tahun) > 2100) {
         return NextResponse.json(
-          { error: "Format tahun tidak valid (gunakan 4 digit, misal 2026)." },
+          { error: "Format tahun tidak valid (gunakan 4 digit 2000-2100)." },
+          { status: 400 }
+        );
+      }
+      if (blok.length > 50 || hasUnsafeControlChars(blok)) {
+        return NextResponse.json(
+          { error: "Parameter filter blok tidak valid." },
           { status: 400 }
         );
       }
@@ -687,21 +708,24 @@ export async function GET(request: Request) {
       const bulan = (url.searchParams.get("bulan") ?? defaultMonth).trim();
       const tahun = (url.searchParams.get("tahun") ?? defaultYear).trim();
 
-      if (periodeRaw === "harian" && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) {
+      if (periodeRaw === "harian" && !isValidIsoDate(tanggal)) {
         return NextResponse.json(
-          { error: "Format tanggal tidak valid (gunakan YYYY-MM-DD)." },
+          { error: "Tanggal tidak valid (gunakan tanggal kalender YYYY-MM-DD)." },
           { status: 400 }
         );
       }
-      if (periodeRaw === "bulanan" && !isValidBulan(bulan)) {
+      if (periodeRaw === "bulanan" && !isValidYearMonthInRange(bulan)) {
         return NextResponse.json(
-          { error: "Format bulan tidak valid (gunakan YYYY-MM)." },
+          { error: "Format bulan tidak valid (gunakan YYYY-MM 2000-2100)." },
           { status: 400 }
         );
       }
-      if (periodeRaw === "tahunan" && !/^\d{4}$/.test(tahun)) {
+      if (
+        periodeRaw === "tahunan" &&
+        (!/^\d{4}$/.test(tahun) || Number(tahun) < 2000 || Number(tahun) > 2100)
+      ) {
         return NextResponse.json(
-          { error: "Format tahun tidak valid (gunakan 4 digit, misal 2026)." },
+          { error: "Format tahun tidak valid (gunakan 4 digit 2000-2100)." },
           { status: 400 }
         );
       }
@@ -729,6 +753,7 @@ export async function GET(request: Request) {
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "Content-Disposition": `attachment; filename="${result.filename}"`,
         "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch (err) {

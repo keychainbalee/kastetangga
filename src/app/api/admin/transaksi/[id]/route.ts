@@ -12,12 +12,11 @@ import {
   syncPotonganIuranBulanan,
   verifyKepalaKeluargaExists,
 } from "@/lib/kepala-keluarga";
-import { validateTransaksiInput } from "@/lib/validators";
-
-function parseId(rawId: string): number | null {
-  const num = Number(rawId);
-  return Number.isInteger(num) && num > 0 ? num : null;
-}
+import {
+  parseJsonObject,
+  parsePositiveIntId,
+  validateTransaksiInput,
+} from "@/lib/validators";
 
 export async function PATCH(
   request: Request,
@@ -27,7 +26,7 @@ export async function PATCH(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const transaksiId = parseId(id);
+  const transaksiId = parsePositiveIntId(id);
   if (!transaksiId) {
     return NextResponse.json(
       { error: "ID transaksi tidak valid." },
@@ -65,8 +64,15 @@ export async function PATCH(
       );
     }
 
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateTransaksiInput(body);
+    const parsedBody = await parseJsonObject(request, 16384);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateTransaksiInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
@@ -204,7 +210,7 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const transaksiId = parseId(id);
+  const transaksiId = parsePositiveIntId(id);
   if (!transaksiId) {
     return NextResponse.json(
       { error: "ID transaksi tidak valid." },

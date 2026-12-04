@@ -4,9 +4,12 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { setoranWajib } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-import { isValidBulan } from "@/lib/iuran";
 import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
-import { validateSetoranWajibInput } from "@/lib/validators";
+import {
+  isValidYearMonthInRange,
+  parseJsonObject,
+  validateSetoranWajibInput,
+} from "@/lib/validators";
 
 /**
  * Tab Setoran Wajib berfungsi sebagai pengingat & catatan penyerahan fisik ke Rukem/RW.
@@ -19,8 +22,15 @@ export async function PUT(request: Request) {
   try {
     await ensureAlokasiColumns();
 
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateSetoranWajibInput(body);
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateSetoranWajibInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
@@ -90,7 +100,7 @@ export async function DELETE(request: Request) {
     const bulan = (url.searchParams.get("bulan") ?? "").trim();
     const tujuan = url.searchParams.get("tujuan");
 
-    if (!isValidBulan(bulan) || (tujuan !== "rukem" && tujuan !== "rw")) {
+    if (!isValidYearMonthInRange(bulan) || (tujuan !== "rukem" && tujuan !== "rw")) {
       return NextResponse.json(
         { error: "Parameter bulan atau tujuan setoran tidak valid." },
         { status: 400 }
