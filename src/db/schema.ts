@@ -54,6 +54,20 @@ export const pengaturanIuran = sqliteTable("pengaturan_iuran", {
   alokasiRukem: integer("alokasi_rukem").notNull().default(7000),
   alokasiRw: integer("alokasi_rw").notNull().default(3000),
   mulaiPeriodeBulan: text("mulai_periode_bulan").notNull().default("2026-09"),
+  waNamaPenerima: text("wa_nama_penerima").notNull().default("Irfan Pambudi"),
+  waJabatan: text("wa_jabatan").notNull().default("Bendahara Kas RT 05"),
+  waNomor: text("wa_nomor").notNull().default("0895-2484-0719"),
+  updatedAt: text("updated_at").$defaultFn(nowIso),
+});
+
+export const metodePembayaran = sqliteTable("metode_pembayaran", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  jenis: text("jenis", { enum: ["rekening", "ewallet"] }).notNull(),
+  provider: text("provider").notNull(), // Contoh: "BCA", "BRI", "DANA", "GoPay", "ShopeePay"
+  nomor: text("nomor").notNull(),
+  atasNama: text("atas_nama").notNull(),
+  aktif: integer("aktif").notNull().default(1), // 1 = aktif ditampilkan di /kas, 0 = nonaktif
+  createdAt: text("created_at").$defaultFn(nowIso),
   updatedAt: text("updated_at").$defaultFn(nowIso),
 });
 
@@ -107,3 +121,4 @@ export const rateLimits = sqliteTable("rate_limits", {
 export type UserRole = "admin" | "user";
 export type TransaksiTipe = "masuk" | "keluar";
 export type SetoranTujuan = "rukem" | "rw";
+export type MetodePembayaranJenis = "rekening" | "ewallet";

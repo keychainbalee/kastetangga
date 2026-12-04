@@ -4,6 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   kepalaKeluarga,
+  metodePembayaran,
   pembayaranIuran,
   pengaturanIuran,
   transaksiKas,
@@ -25,6 +26,10 @@ import {
   type PengaturanAlokasiIuran,
 } from "@/lib/iuran";
 import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
+import {
+  buildKonfirmasiWaConfig,
+  type MetodePembayaranItem,
+} from "@/lib/pembayaran-config";
 
 export const revalidate = 300;
 
@@ -32,8 +37,13 @@ const getCachedKasPageData = unstable_cache(
   async () => {
     await ensureAlokasiColumns();
 
-    const [transaksiRows, keluargaRows, pembayaranRows, pengaturanRows] =
-      await db.batch([
+    const [
+      transaksiRows,
+      keluargaRows,
+      pembayaranRows,
+      pengaturanRows,
+      metodeRows,
+    ] = await db.batch([
         db
           .select({
             id: transaksiKas.id,
@@ -75,9 +85,24 @@ const getCachedKasPageData = unstable_cache(
             alokasiRukem: pengaturanIuran.alokasiRukem,
             alokasiRw: pengaturanIuran.alokasiRw,
             mulaiPeriodeBulan: pengaturanIuran.mulaiPeriodeBulan,
+            waNamaPenerima: pengaturanIuran.waNamaPenerima,
+            waJabatan: pengaturanIuran.waJabatan,
+            waNomor: pengaturanIuran.waNomor,
           })
           .from(pengaturanIuran)
           .limit(1),
+        db
+          .select({
+            id: metodePembayaran.id,
+            jenis: metodePembayaran.jenis,
+            provider: metodePembayaran.provider,
+            nomor: metodePembayaran.nomor,
+            atasNama: metodePembayaran.atasNama,
+            aktif: metodePembayaran.aktif,
+          })
+          .from(metodePembayaran)
+          .where(eq(metodePembayaran.aktif, 1))
+          .orderBy(asc(metodePembayaran.jenis), asc(metodePembayaran.id)),
       ]);
 
     const rawPengaturan = pengaturanRows[0];
@@ -105,11 +130,25 @@ const getCachedKasPageData = unstable_cache(
           mulaiPeriodeBulan: DEFAULT_MULAI_BULAN,
         };
 
+    const konfirmasiWa = buildKonfirmasiWaConfig(rawPengaturan);
+    const metodePembayaranList: MetodePembayaranItem[] = metodeRows.map(
+      (row) => ({
+        id: row.id,
+        jenis: row.jenis,
+        provider: row.provider,
+        nomor: row.nomor,
+        atasNama: row.atasNama,
+        aktif: row.aktif === 1,
+      })
+    );
+
     return {
       transaksiRows,
       keluargaRows,
       pembayaranRows,
       pengaturanIuran: pengaturanIuranData,
+      metodePembayaranList,
+      konfirmasiWa,
     };
   },
   ["kas-public-data"],
@@ -181,6 +220,8 @@ export default async function KasPage() {
     keluargaRows,
     pembayaranRows,
     pengaturanIuran: pengaturan,
+    metodePembayaranList,
+    konfirmasiWa,
   } = cachedData;
 
   let runningSaldo = 0;
@@ -316,6 +357,8 @@ export default async function KasPage() {
         tunggakanList={tunggakanKkList}
         iuranSkema={iuranSkema}
         currentYm={currentYm}
+        metodePembayaranList={metodePembayaranList}
+        konfirmasiWa={konfirmasiWa}
       />
     </div>
   );

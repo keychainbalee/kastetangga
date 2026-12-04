@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/libsql";
 import {
   kategoriKas,
   kepalaKeluarga,
+  metodePembayaran,
   pembayaranIuran,
   pengaturanIuran,
   rateLimits,
@@ -14,6 +15,10 @@ import {
 } from "./schema";
 import { hashPassword } from "../lib/password";
 import { validateCreateUserInput } from "../lib/validators";
+import {
+  DEFAULT_KONFIRMASI_WA,
+  DEFAULT_REKENING_BANK,
+} from "../lib/pembayaran-config";
 import {
   addMonths,
   buildSetoranAutoKey,
@@ -93,6 +98,30 @@ async function main() {
         `CREATE UNIQUE INDEX IF NOT EXISTS setoran_wajib_bulan_tujuan_idx ON setoran_wajib (bulan, tujuan)`
       )
     );
+    await db.run(
+      sql.raw(`CREATE TABLE IF NOT EXISTS metode_pembayaran (
+        id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+        jenis text NOT NULL,
+        provider text NOT NULL,
+        nomor text NOT NULL,
+        atas_nama text NOT NULL,
+        aktif integer NOT NULL DEFAULT 1,
+        created_at text,
+        updated_at text
+      )`)
+    );
+
+    for (const ddl of [
+      "ALTER TABLE pengaturan_iuran ADD COLUMN wa_nama_penerima text NOT NULL DEFAULT 'Irfan Pambudi'",
+      "ALTER TABLE pengaturan_iuran ADD COLUMN wa_jabatan text NOT NULL DEFAULT 'Bendahara Kas RT 05'",
+      "ALTER TABLE pengaturan_iuran ADD COLUMN wa_nomor text NOT NULL DEFAULT '0895-2484-0719'",
+    ]) {
+      try {
+        await db.run(sql.raw(ddl));
+      } catch {
+        // Abaikan bila kolom sudah ada
+      }
+    }
 
     // Validasi kredensial admin dari .env memakai aturan keamanan backend yang sama
     const adminValidation = validateCreateUserInput({
@@ -152,9 +181,10 @@ async function main() {
 
     if (isReset) {
       console.log(
-        "Menghapus data lama di tabel rate_limits, setoran_wajib, pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
+        "Menghapus data lama di tabel rate_limits, metode_pembayaran, setoran_wajib, pembayaran_iuran, transaksi_kas, kategori_kas, kepala_keluarga, pengaturan_iuran, dan users..."
       );
       await db.delete(rateLimits);
+      await db.delete(metodePembayaran);
       await db.delete(setoranWajib);
       await db.delete(pembayaranIuran);
       await db.delete(transaksiKas);
@@ -266,9 +296,34 @@ async function main() {
         alokasiRukem: DEFAULT_ALOKASI_RUKEM,
         alokasiRw: DEFAULT_ALOKASI_RW,
         mulaiPeriodeBulan: prev2Ym,
+        waNamaPenerima: DEFAULT_KONFIRMASI_WA.namaPenerima,
+        waJabatan: DEFAULT_KONFIRMASI_WA.jabatan,
+        waNomor: DEFAULT_KONFIRMASI_WA.nomorDisplay,
       });
       console.log(
         `Berhasil mengisi pengaturan_iuran (Rp ${DEFAULT_TARIF_IURAN}/bln mulai ${prev2Ym}).`
+      );
+    }
+
+    // 3b. Seed metode_pembayaran (No Rekening Bank default)
+    const existingMetode = await db
+      .select({ id: metodePembayaran.id })
+      .from(metodePembayaran)
+      .limit(1);
+    if (existingMetode.length > 0) {
+      console.log(
+        "Tabel metode_pembayaran sudah berisi data. Seeding metode_pembayaran dilewati."
+      );
+    } else {
+      await db.insert(metodePembayaran).values({
+        jenis: DEFAULT_REKENING_BANK.jenis,
+        provider: DEFAULT_REKENING_BANK.provider,
+        nomor: DEFAULT_REKENING_BANK.nomor,
+        atasNama: DEFAULT_REKENING_BANK.atasNama,
+        aktif: 1,
+      });
+      console.log(
+        `Berhasil mengisi metode_pembayaran default (${DEFAULT_REKENING_BANK.provider} ${DEFAULT_REKENING_BANK.nomor}).`
       );
     }
 

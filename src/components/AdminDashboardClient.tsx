@@ -8,6 +8,7 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   CalendarClock,
+  CreditCard,
   ExternalLink,
   Eye,
   EyeOff,
@@ -48,6 +49,12 @@ import {
   type SetoranWajibItem,
 } from "@/lib/iuran";
 import { validatePasswordStrength } from "@/lib/validators";
+import type {
+  EwalletProviderType,
+  KonfirmasiWaConfig,
+  MetodePembayaranItem,
+  MetodePembayaranJenisType,
+} from "@/lib/pembayaran-config";
 import {
   formatRupiah,
   type AdminKategoriRow,
@@ -74,6 +81,10 @@ const AdminIuranTab = dynamic(() => import("@/components/AdminIuranTab"), {
 });
 const AdminPengaturanIuranTab = dynamic(
   () => import("@/components/admin/AdminPengaturanIuranTab"),
+  { loading: TabSkeleton }
+);
+const AdminMetodePembayaranTab = dynamic(
+  () => import("@/components/admin/AdminMetodePembayaranTab"),
   { loading: TabSkeleton }
 );
 const AdminSetoranWajibTab = dynamic(
@@ -121,6 +132,8 @@ export default function AdminDashboardClient({
   pembayaranIuranList,
   setoranWajibList,
   pengaturanIuran,
+  metodePembayaranList,
+  konfirmasiWa,
 }: {
   currentUser: SessionUser;
   transaksiList: AdminTransaksiRow[];
@@ -130,6 +143,8 @@ export default function AdminDashboardClient({
   pembayaranIuranList: PembayaranIuranItem[];
   setoranWajibList: SetoranWajibItem[];
   pengaturanIuran: PengaturanAlokasiIuran;
+  metodePembayaranList: MetodePembayaranItem[];
+  konfirmasiWa: KonfirmasiWaConfig;
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
@@ -137,6 +152,7 @@ export default function AdminDashboardClient({
     | "iuran"
     | "setoran_wajib"
     | "pengaturan_iuran"
+    | "metode_pembayaran"
     | "keluarga"
     | "kategori"
     | "users"
@@ -718,6 +734,189 @@ export default function AdminDashboardClient({
     }
   };
 
+  const handleCreateMetodePembayaran = async (payload: {
+    jenis: MetodePembayaranJenisType;
+    provider?: string;
+    providers?: EwalletProviderType[];
+    nomor: string;
+    atasNama: string;
+    aktif: boolean;
+  }): Promise<boolean> => {
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch("/api/admin/metode-pembayaran", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        data?: MetodePembayaranItem[];
+      };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal menambah metode pembayaran.");
+        return false;
+      }
+      const createdNames = (data.data ?? []).map((m) => m.provider).join(", ");
+      showAlert(
+        "add",
+        `Tujuan pembayaran ${createdNames || "baru"} berhasil ditambahkan.`,
+        { actionLabel: "Lihat /kas", actionHref: "/kas" }
+      );
+      router.refresh();
+      return true;
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat menambah metode pembayaran."
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateMetodePembayaran = async (
+    id: number,
+    payload: {
+      jenis: MetodePembayaranJenisType;
+      provider: string;
+      nomor: string;
+      atasNama: string;
+      aktif: boolean;
+    }
+  ): Promise<boolean> => {
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch(`/api/admin/metode-pembayaran/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert(
+          "error",
+          data.error || "Gagal memperbarui metode pembayaran."
+        );
+        return false;
+      }
+      showAlert(
+        "edit",
+        `Tujuan pembayaran ${payload.provider} (${payload.nomor}) berhasil diperbarui.`,
+        { actionLabel: "Lihat /kas", actionHref: "/kas" }
+      );
+      router.refresh();
+      return true;
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat memperbarui metode pembayaran."
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleMetodeAktif = async (id: number, nextAktif: boolean) => {
+    const target = metodePembayaranList.find((m) => m.id === id);
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch(`/api/admin/metode-pembayaran/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ aktif: nextAktif }),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal mengubah status metode.");
+        return;
+      }
+      showAlert(
+        "edit",
+        target
+          ? `${target.provider} (${target.nomor}) ${nextAktif ? "diaktifkan di halaman /kas" : "disembunyikan dari halaman /kas"}.`
+          : "Status metode pembayaran diperbarui."
+      );
+      router.refresh();
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat mengubah status metode pembayaran."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteMetodePembayaran = async (id: number) => {
+    const target = metodePembayaranList.find((m) => m.id === id);
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch(`/api/admin/metode-pembayaran/${id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal menghapus metode pembayaran.");
+        return;
+      }
+      showAlert(
+        "delete",
+        target
+          ? `Tujuan pembayaran ${target.provider} (${target.nomor}) telah dihapus.`
+          : "Metode pembayaran berhasil dihapus."
+      );
+      router.refresh();
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat menghapus metode pembayaran."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveKonfirmasiWa = async (payload: {
+    waNamaPenerima: string;
+    waJabatan: string;
+    waNomor: string;
+  }) => {
+    setBusy(true);
+    clearAlert();
+    try {
+      const res = await fetch("/api/admin/metode-pembayaran", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        showAlert("error", data.error || "Gagal menyimpan kontak WhatsApp.");
+        return;
+      }
+      showAlert(
+        "edit",
+        `Kontak konfirmasi WhatsApp (${payload.waNamaPenerima} • ${payload.waNomor}) berhasil diperbarui.`,
+        { actionLabel: "Lihat /kas", actionHref: "/kas" }
+      );
+      router.refresh();
+    } catch {
+      showAlert(
+        "error",
+        "Terjadi kesalahan jaringan saat menyimpan kontak WhatsApp."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const openTambahKk = () => {
     setEditingKk(null);
     setKkNama("");
@@ -1219,6 +1418,21 @@ export default function AdminDashboardClient({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "metode_pembayaran"}
+            onClick={() => setActiveTab("metode_pembayaran")}
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+              activeTab === "metode_pembayaran"
+                ? "bg-sky-500 text-white shadow-xs"
+                : "bg-white hover:bg-sky-50 text-slate-600 border border-slate-200"
+            }`}
+          >
+            <CreditCard className="w-4 h-4 shrink-0" />
+            Rekening &amp; E-Wallet ({metodePembayaranList.filter((m) => m.aktif).length})
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "keluarga"}
             onClick={() => setActiveTab("keluarga")}
             className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
@@ -1302,6 +1516,19 @@ export default function AdminDashboardClient({
             pengaturanIuran={pengaturanIuran}
             busy={busy}
             onSavePengaturan={handleSavePengaturan}
+          />
+        )}
+
+        {activeTab === "metode_pembayaran" && (
+          <AdminMetodePembayaranTab
+            metodeList={metodePembayaranList}
+            konfirmasiWa={konfirmasiWa}
+            busy={busy}
+            onCreateMetode={handleCreateMetodePembayaran}
+            onUpdateMetode={handleUpdateMetodePembayaran}
+            onToggleAktif={handleToggleMetodeAktif}
+            onDeleteMetode={handleDeleteMetodePembayaran}
+            onSaveKonfirmasiWa={handleSaveKonfirmasiWa}
           />
         )}
 

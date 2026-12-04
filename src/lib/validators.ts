@@ -1,4 +1,9 @@
 import { isValidBulan } from "./iuran";
+import {
+  EWALLET_PROVIDERS,
+  normalizeWaNumber,
+  type MetodePembayaranJenisType,
+} from "./pembayaran-config";
 
 const MAX_NOMINAL_RUPIAH = 1_000_000_000; // Rp 1 Miliar
 const MAX_ALOKASI_PER_POS = 100_000_000; // Rp 100 Juta
@@ -597,6 +602,212 @@ export function validateSetoranWajibInput(body: Record<string, unknown>): {
       tanggalSetor,
       penerima,
       catatan,
+    },
+  };
+}
+
+export interface MetodePembayaranPayload {
+  jenis: MetodePembayaranJenisType;
+  provider: string;
+  nomor: string;
+  atasNama: string;
+  aktif: boolean;
+}
+
+const EWALLET_CANONICAL_MAP = new Map<string, string>(
+  EWALLET_PROVIDERS.map((name) => [name.toLowerCase(), name])
+);
+
+function normalizeEwalletProvider(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const key = raw.trim().toLowerCase();
+  if (key === "shopee") return "ShopeePay";
+  return EWALLET_CANONICAL_MAP.get(key) ?? null;
+}
+
+/**
+ * Memvalidasi 1 item metode pembayaran (No Rekening Bank atau E-Wallet DANA/GoPay/ShopeePay).
+ */
+export function validateMetodePembayaranInput(body: Record<string, unknown>): {
+  data?: MetodePembayaranPayload;
+  error?: string;
+} {
+  const jenis = body.jenis;
+  if (jenis !== "rekening" && jenis !== "ewallet") {
+    return { error: "Jenis metode pembayaran harus 'rekening' atau 'ewallet'." };
+  }
+
+  let provider = "";
+  if (jenis === "ewallet") {
+    const canonical = normalizeEwalletProvider(body.provider);
+    if (!canonical) {
+      return {
+        error: "Pilih e-wallet yang valid: DANA, GoPay, atau ShopeePay.",
+      };
+    }
+    provider = canonical;
+  } else {
+    if (typeof body.provider !== "string") {
+      return { error: "Nama bank wajib diisi." };
+    }
+    const trimmed = body.provider.trim();
+    if (trimmed.length < 2 || trimmed.length > 50 || hasUnsafeControlChars(trimmed)) {
+      return { error: "Nama bank harus 2-50 karakter valid." };
+    }
+    provider = trimmed;
+  }
+
+  if (typeof body.nomor !== "string") {
+    return {
+      error:
+        jenis === "rekening"
+          ? "Nomor rekening wajib diisi."
+          : "Nomor e-wallet wajib diisi.",
+    };
+  }
+  const nomor = body.nomor.trim();
+  if (!/^[0-9\s-]+$/.test(nomor)) {
+    return {
+      error:
+        jenis === "rekening"
+          ? "Nomor rekening hanya boleh berisi angka, spasi, atau tanda hubung."
+          : "Nomor e-wallet hanya boleh berisi angka, spasi, atau tanda hubung.",
+    };
+  }
+  const digitsOnly = nomor.replace(/\D/g, "");
+  if (jenis === "ewallet") {
+    if (digitsOnly.length < 8 || digitsOnly.length > 16) {
+      return { error: "Nomor e-wallet harus berisi 8-16 digit angka." };
+    }
+  } else if (digitsOnly.length < 6 || digitsOnly.length > 25) {
+    return { error: "Nomor rekening harus berisi 6-25 digit angka." };
+  }
+
+  if (typeof body.atasNama !== "string") {
+    return { error: "Nama pemilik rekening/akun wajib diisi." };
+  }
+  const atasNama = body.atasNama.trim();
+  if (atasNama.length < 2 || atasNama.length > 100 || hasUnsafeControlChars(atasNama)) {
+    return { error: "Atas nama harus 2-100 karakter valid." };
+  }
+
+  let aktif = true;
+  if (body.aktif !== undefined) {
+    if (typeof body.aktif !== "boolean") {
+      return { error: "Status aktif harus berupa boolean (true/false)." };
+    }
+    aktif = body.aktif;
+  }
+
+  return {
+    data: {
+      jenis,
+      provider,
+      nomor,
+      atasNama,
+      aktif,
+    },
+  };
+}
+
+/**
+ * Memvalidasi input pembuatan 1 atau lebih metode pembayaran sekaligus
+ * (mendukung pilihan multi e-wallet DANA/GoPay/ShopeePay dalam satu form).
+ */
+export function validateCreateMetodePembayaranBatchInput(
+  body: Record<string, unknown>
+): {
+  data?: MetodePembayaranPayload[];
+  error?: string;
+} {
+  if (body.jenis === "ewallet" && Array.isArray(body.providers)) {
+    if (body.providers.length === 0) {
+      return {
+        error: "Pilih minimal 1 e-wallet (DANA, GoPay, atau ShopeePay).",
+      };
+    }
+    if (body.providers.length > EWALLET_PROVIDERS.length) {
+      return { error: "Jumlah pilihan e-wallet melebihi batas yang tersedia." };
+    }
+
+    const seen = new Set<string>();
+    const items: MetodePembayaranPayload[] = [];
+    for (const rawProvider of body.providers) {
+      const check = validateMetodePembayaranInput({
+        ...body,
+        provider: rawProvider,
+      });
+      if (!check.data) {
+        return { error: check.error };
+      }
+      if (!seen.has(check.data.provider)) {
+        seen.add(check.data.provider);
+        items.push(check.data);
+      }
+    }
+    return { data: items };
+  }
+
+  const single = validateMetodePembayaranInput(body);
+  if (!single.data) {
+    return { error: single.error };
+  }
+  return { data: [single.data] };
+}
+
+export interface KonfirmasiWaPayload {
+  waNamaPenerima: string;
+  waJabatan: string;
+  waNomor: string;
+}
+
+export function validateKonfirmasiWaInput(body: Record<string, unknown>): {
+  data?: KonfirmasiWaPayload;
+  error?: string;
+} {
+  if (typeof body.waNamaPenerima !== "string") {
+    return { error: "Nama penerima konfirmasi WhatsApp wajib diisi." };
+  }
+  const waNamaPenerima = body.waNamaPenerima.trim();
+  if (
+    waNamaPenerima.length < 2 ||
+    waNamaPenerima.length > 100 ||
+    hasUnsafeControlChars(waNamaPenerima)
+  ) {
+    return { error: "Nama penerima WhatsApp harus 2-100 karakter valid." };
+  }
+
+  if (typeof body.waJabatan !== "string") {
+    return { error: "Jabatan penerima konfirmasi WhatsApp wajib diisi." };
+  }
+  const waJabatan = body.waJabatan.trim();
+  if (
+    waJabatan.length < 2 ||
+    waJabatan.length > 80 ||
+    hasUnsafeControlChars(waJabatan)
+  ) {
+    return { error: "Jabatan penerima WhatsApp harus 2-80 karakter valid." };
+  }
+
+  if (typeof body.waNomor !== "string") {
+    return { error: "Nomor WhatsApp konfirmasi wajib diisi." };
+  }
+  const waNomor = body.waNomor.trim();
+  if (!/^\+?[0-9\s-]+$/.test(waNomor) || waNomor.length > 25) {
+    return {
+      error: "Nomor WhatsApp hanya boleh berisi angka, spasi, tanda hubung, atau awalan +.",
+    };
+  }
+  const normalized = normalizeWaNumber(waNomor);
+  if (normalized.length < 10 || normalized.length > 16) {
+    return { error: "Nomor WhatsApp harus berisi 10-16 digit angka yang valid." };
+  }
+
+  return {
+    data: {
+      waNamaPenerima,
+      waJabatan,
+      waNomor,
     },
   };
 }
