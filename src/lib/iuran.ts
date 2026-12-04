@@ -138,6 +138,47 @@ export function hitungStatusIuranKeluarga(
 
 export type SetoranTujuanType = "rukem" | "rw";
 
+export function buildSetoranAutoKey(
+  tujuan: SetoranTujuanType,
+  bulan: string
+): string {
+  return `auto:${tujuan}:${bulan}`;
+}
+
+export function getSetoranAutoKategori(tujuan: SetoranTujuanType): string {
+  return tujuan === "rukem" ? "Alokasi Rukem" : "Alokasi RW";
+}
+
+export function buildSetoranAutoUraian(params: {
+  tujuan: SetoranTujuanType;
+  bulan: string;
+  jumlahKk: number;
+}): string {
+  const labelTujuan = params.tujuan === "rukem" ? "Alokasi Rukem" : "Alokasi Kas RW";
+  const labelBulan = formatBulanLengkap(params.bulan);
+  return `${labelTujuan} — ${labelBulan} (${params.jumlahKk} KK)`;
+}
+
+/**
+ * Menentukan tanggal baris Kas Keluar otomatis untuk bulan periode `ym`:
+ * - Jika ada transaksi iuran yang diinput di dalam bulan `ym`, gunakan tanggal inputan terbaru di bulan tersebut.
+ * - Jika belum ada inputan di dalam bulan `ym` (misalnya berasal dari uang muka bulan sebelumnya),
+ *   gunakan tanggal 1 pada bulan `ym` (`${ym}-01`).
+ */
+export function resolveTanggalAutoBulan(
+  ym: string,
+  txDates: Iterable<string>
+): string {
+  const prefix = `${ym}-`;
+  let latestInMonth = "";
+  for (const tanggal of txDates) {
+    if (tanggal.startsWith(prefix) && tanggal > latestInMonth) {
+      latestInMonth = tanggal;
+    }
+  }
+  return latestInMonth || `${ym}-01`;
+}
+
 export interface SetoranWajibItem {
   id: number;
   bulan: string;
@@ -180,10 +221,12 @@ export interface KontribusiKkBulanan {
   bulanIuran: string[];
   nominalRukem: number;
   nominalRw: number;
+  sifatBayar: "tepat_waktu" | "bayar_di_muka" | "susulan";
 }
 
 export interface RekapSetoranBulananItem {
   bulan: string;
+  isFuture: boolean;
   jumlahKkTarget: number;
   jumlahBulanIuranMasuk: number;
   rukem: SetoranPosDetail;
@@ -291,7 +334,8 @@ export function hitungRekapSetoranWajibBulanan(params: {
     }
   }
 
-  // Kelompokkan realisasi pembayaran iuran berdasarkan bulan transaksi uang diterima (YYYY-MM)
+  // Kelompokkan realisasi pembayaran iuran berdasarkan bulan iuran masing-masing (pay.bulan)
+  // sehingga pembayaran multi-bulan (bayar di muka maupun tunggakan) tercatat pada bulan setorannya masing-masing
   const monthlyPayments = new Map<
     string,
     {
@@ -305,13 +349,13 @@ export function hitungRekapSetoranWajibBulanan(params: {
   for (const pay of pembayaranList) {
     const tx = txById.get(pay.transaksiId);
     if (!tx || tx.tipe !== "masuk") continue;
-    const txYm = tx.tanggal.slice(0, 7);
-    if (!isValidBulan(txYm)) continue;
+    const payYm = pay.bulan;
+    if (!isValidBulan(payYm)) continue;
 
-    if (txYm < minYm) minYm = txYm;
-    if (txYm > maxYm) maxYm = txYm;
+    if (payYm < minYm) minYm = payYm;
+    if (payYm > maxYm) maxYm = payYm;
 
-    let bucket = monthlyPayments.get(txYm);
+    let bucket = monthlyPayments.get(payYm);
     if (!bucket) {
       bucket = {
         jumlahBulan: 0,
@@ -319,12 +363,20 @@ export function hitungRekapSetoranWajibBulanan(params: {
         realisasiRw: 0,
         byTx: new Map(),
       };
-      monthlyPayments.set(txYm, bucket);
+      monthlyPayments.set(payYm, bucket);
     }
 
     bucket.jumlahBulan += 1;
     bucket.realisasiRukem += pay.nominalRukem;
     bucket.realisasiRw += pay.nominalRw;
+
+    const txYm = tx.tanggal.slice(0, 7);
+    const sifatBayar: KontribusiKkBulanan["sifatBayar"] =
+      isValidBulan(txYm) && txYm < payYm
+        ? "bayar_di_muka"
+        : isValidBulan(txYm) && txYm > payYm
+          ? "susulan"
+          : "tepat_waktu";
 
     const existingContrib = bucket.byTx.get(tx.id);
     if (existingContrib) {
@@ -345,6 +397,7 @@ export function hitungRekapSetoranWajibBulanan(params: {
         bulanIuran: [pay.bulan],
         nominalRukem: pay.nominalRukem,
         nominalRw: pay.nominalRw,
+        sifatBayar,
       });
     }
   }
@@ -376,6 +429,7 @@ export function hitungRekapSetoranWajibBulanan(params: {
 
     return {
       bulan: ym,
+      isFuture: ym > currentYm,
       jumlahKkTarget,
       jumlahBulanIuranMasuk: bucket?.jumlahBulan ?? 0,
       rukem: buildSetoranPosDetail(

@@ -302,6 +302,7 @@ export default function AdminDashboardClient({
   const setoranPendingCount = useMemo(() => {
     let count = 0;
     for (const item of rekapSetoranList) {
+      if (item.isFuture) continue;
       if (item.rukem.sisaBelumDisetor > 0) count += 1;
       if (item.rw.sisaBelumDisetor > 0) count += 1;
     }
@@ -1172,12 +1173,18 @@ export default function AdminDashboardClient({
             <span>Setoran Rukem & RW</span>
             {setoranPendingCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
                   activeTab === "setoran_wajib"
                     ? "bg-white text-amber-600"
                     : "bg-amber-500 text-white"
                 }`}
+                title={`${setoranPendingCount} pos Rukem/RW perlu disetor`}
               >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                    activeTab === "setoran_wajib" ? "bg-amber-500" : "bg-white"
+                  }`}
+                />
                 {setoranPendingCount}
               </span>
             )}
@@ -1481,28 +1488,31 @@ export default function AdminDashboardClient({
                           {txBulanIuran.length > 0 && (
                             <div className="rounded-xl bg-sky-50 border border-sky-200 px-3 py-2 text-[11px] text-sky-900 space-y-0.5">
                               <span className="font-bold block">
-                                Pembagian Otomatis ({txBulanIuran.length} bulan):
+                                Rincian Alokasi ({txBulanIuran.length} bulan):
                               </span>
-                              <span>
+                              <span className="block">
                                 Kas RT{" "}
                                 <strong>
                                   {formatRupiah(
                                     txBulanIuran.length * pengaturanIuran.alokasiRt
                                   )}
                                 </strong>{" "}
-                                • Potongan Rukem{" "}
+                                • Rukem{" "}
                                 <strong>
                                   {formatRupiah(
                                     txBulanIuran.length *
                                       pengaturanIuran.alokasiRukem
                                   )}
                                 </strong>{" "}
-                                • Potongan RW{" "}
+                                • RW{" "}
                                 <strong>
                                   {formatRupiah(
                                     txBulanIuran.length * pengaturanIuran.alokasiRw
                                   )}
                                 </strong>
+                              </span>
+                              <span className="text-[10px] text-sky-700 block">
+                                Potongan Rukem & RW otomatis masuk Buku Kas per bulan iuran (uang muka bulan mendatang baru keluar di Buku Kas saat bulannya tiba).
                               </span>
                             </div>
                           )}

@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { kepalaKeluarga } from "@/db/schema";
+import { kepalaKeluarga, pembayaranIuran } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
+import {
+  ensureAlokasiColumns,
+  syncPotonganIuranBulanan,
+} from "@/lib/kepala-keluarga";
 import { validateKepalaKeluargaInput } from "@/lib/validators";
 
 function parseId(rawId: string): number | null {
@@ -71,10 +75,30 @@ export async function DELETE(
   }
 
   try {
-    const [deleted] = await db
-      .delete(kepalaKeluarga)
-      .where(eq(kepalaKeluarga.id, keluargaId))
-      .returning({ id: kepalaKeluarga.id });
+    await ensureAlokasiColumns();
+
+    const deleted = await db.transaction(async (tx) => {
+      const oldPembayaranRows = await tx
+        .select({ bulan: pembayaranIuran.bulan })
+        .from(pembayaranIuran)
+        .where(eq(pembayaranIuran.kepalaKeluargaId, keluargaId));
+
+      const [deletedRow] = await tx
+        .delete(kepalaKeluarga)
+        .where(eq(kepalaKeluarga.id, keluargaId))
+        .returning({ id: kepalaKeluarga.id });
+
+      if (!deletedRow) return null;
+
+      if (oldPembayaranRows.length > 0) {
+        await syncPotonganIuranBulanan(
+          tx,
+          oldPembayaranRows.map((row) => row.bulan)
+        );
+      }
+
+      return deletedRow;
+    });
 
     if (!deleted) {
       return NextResponse.json(

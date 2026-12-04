@@ -59,7 +59,7 @@ export async function PATCH(
       return NextResponse.json(
         {
           error:
-            "Transaksi potongan otomatis sistem tidak dapat diubah secara manual.",
+            "Transaksi alokasi otomatis sistem tidak dapat diubah secara manual.",
         },
         { status: 403 }
       );
@@ -164,10 +164,13 @@ export async function PATCH(
         );
       }
 
-      await syncPotonganIuranBulanan(tx, [
-        existingTx.tanggal.slice(0, 7),
-        tanggal.slice(0, 7),
-      ]);
+      const affectedMonths = [
+        ...oldPembayaranRows.map((row) => row.bulan),
+        ...bulanIuran,
+      ];
+      if (affectedMonths.length > 0) {
+        await syncPotonganIuranBulanan(tx, affectedMonths);
+      }
 
       return updatedTx;
     });
@@ -233,13 +236,18 @@ export async function DELETE(
       return NextResponse.json(
         {
           error:
-            "Transaksi potongan otomatis sistem tidak dapat dihapus secara manual.",
+            "Transaksi alokasi otomatis sistem tidak dapat dihapus secara manual.",
         },
         { status: 403 }
       );
     }
 
     await db.transaction(async (tx) => {
+      const oldPembayaranRows = await tx
+        .select({ bulan: pembayaranIuran.bulan })
+        .from(pembayaranIuran)
+        .where(eq(pembayaranIuran.transaksiId, transaksiId));
+
       await tx
         .delete(pembayaranIuran)
         .where(eq(pembayaranIuran.transaksiId, transaksiId));
@@ -248,7 +256,12 @@ export async function DELETE(
         .delete(transaksiKas)
         .where(eq(transaksiKas.id, transaksiId));
 
-      await syncPotonganIuranBulanan(tx, [existingTx.tanggal.slice(0, 7)]);
+      if (oldPembayaranRows.length > 0) {
+        await syncPotonganIuranBulanan(
+          tx,
+          oldPembayaranRows.map((row) => row.bulan)
+        );
+      }
     });
 
     revalidateTag("kas-data", { expire: 0 });

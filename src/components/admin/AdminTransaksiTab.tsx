@@ -313,7 +313,7 @@ export default function AdminTransaksiTab({
                           <Badge
                             variant="secondary"
                             className="gap-1 py-1 text-[11px] text-slate-600"
-                            title="Dikelola otomatis dari pembayaran iuran warga"
+                            title="Alokasi otomatis bulanan (mengikuti inputan terbaru di bulan ini, atau tanggal 1 untuk uang muka bulan berikutnya)"
                           >
                             <Lock className="w-3 h-3" />
                             Otomatis

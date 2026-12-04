@@ -8,6 +8,10 @@ import { isValidBulan } from "@/lib/iuran";
 import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
 import { validateSetoranWajibInput } from "@/lib/validators";
 
+/**
+ * Tab Setoran Wajib berfungsi sebagai pengingat & catatan penyerahan fisik ke Rukem/RW.
+ * Perubahan di sini tidak memengaruhi baris maupun saldo pada tabel `transaksi_kas`.
+ */
 export async function PUT(request: Request) {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
