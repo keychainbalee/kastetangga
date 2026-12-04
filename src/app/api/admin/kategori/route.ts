@@ -4,15 +4,22 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { kategoriKas } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-import { validateKategoriInput } from "@/lib/validators";
+import { parseJsonObject, validateKategoriInput } from "@/lib/validators";
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateKategoriInput(body);
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateKategoriInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }

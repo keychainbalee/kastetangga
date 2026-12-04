@@ -133,22 +133,16 @@ function formatTanggalSingkat(dateStr: string) {
 export default async function KasPage() {
   let cachedData: Awaited<ReturnType<typeof getCachedKasPageData>> | null =
     null;
-  let dbErrorDetail: string | null = null;
+  let hasDbError = false;
 
   try {
     cachedData = await getCachedKasPageData();
   } catch (err) {
     console.error("Gagal mengambil data transparansi kas di /kas:", err);
-    const cause =
-      err instanceof Error && "cause" in err && err.cause instanceof Error
-        ? err.cause.message
-        : err instanceof Error
-          ? err.message
-          : "Koneksi database gagal";
-    dbErrorDetail = cause;
+    hasDbError = true;
   }
 
-  if (dbErrorDetail || !cachedData) {
+  if (hasDbError || !cachedData) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 animate-fade-in">
         <div className="bg-white border border-rose-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
@@ -156,20 +150,13 @@ export default async function KasPage() {
             Gagal Memuat Data Kas
           </span>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-            Terjadi kendala saat mengambil data dari database
+            Data kas sementara belum dapat ditampilkan
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Pastikan koneksi internet/Turso aktif, variabel{" "}
-            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-xs">.env</code>{" "}
-            sudah benar, dan skema tabel sudah diterapkan melalui{" "}
-            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-xs">
-              npx drizzle-kit push
-            </code>
-            .
+            Terjadi gangguan sementara pada layanan database. Silakan muat ulang
+            halaman beberapa saat lagi atau hubungi pengurus RT jika kendala
+            terus berlanjut.
           </p>
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-mono text-rose-800 break-words">
-            Detail error: {dbErrorDetail ?? "Data kas tidak tersedia."}
-          </div>
           <div className="pt-2 flex flex-wrap gap-2.5">
             <Link
               href="/kas"

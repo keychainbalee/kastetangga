@@ -11,7 +11,7 @@ import {
   syncPotonganIuranBulanan,
   verifyKepalaKeluargaExists,
 } from "@/lib/kepala-keluarga";
-import { validateTransaksiInput } from "@/lib/validators";
+import { parseJsonObject, validateTransaksiInput } from "@/lib/validators";
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
@@ -20,8 +20,15 @@ export async function POST(request: Request) {
   try {
     await ensureAlokasiColumns();
 
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateTransaksiInput(body);
+    const parsedBody = await parseJsonObject(request, 16384);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateTransaksiInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }

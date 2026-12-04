@@ -4,15 +4,25 @@ import { db } from "@/db";
 import { kepalaKeluarga } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
 import { getPengaturanIuran } from "@/lib/kepala-keluarga";
-import { validateKepalaKeluargaInput } from "@/lib/validators";
+import {
+  parseJsonObject,
+  validateKepalaKeluargaInput,
+} from "@/lib/validators";
 
 export async function POST(request: Request) {
   const auth = await requireAdminApi();
   if (auth.errorResponse) return auth.errorResponse;
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validateKepalaKeluargaInput(body);
+    const parsedBody = await parseJsonObject(request, 8192);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validateKepalaKeluargaInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }

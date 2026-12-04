@@ -8,7 +8,10 @@ import {
   ensureAlokasiColumns,
   syncSemuaPotonganIuran,
 } from "@/lib/kepala-keluarga";
-import { validatePengaturanIuranInput } from "@/lib/validators";
+import {
+  parseJsonObject,
+  validatePengaturanIuranInput,
+} from "@/lib/validators";
 
 export async function PATCH(request: Request) {
   const auth = await requireAdminApi();
@@ -17,8 +20,15 @@ export async function PATCH(request: Request) {
   try {
     await ensureAlokasiColumns();
 
-    const body = (await request.json()) as Record<string, unknown>;
-    const validation = validatePengaturanIuranInput(body);
+    const parsedBody = await parseJsonObject(request, 4096);
+    if (!parsedBody.data) {
+      return NextResponse.json(
+        { error: parsedBody.error },
+        { status: parsedBody.status }
+      );
+    }
+
+    const validation = validatePengaturanIuranInput(parsedBody.data);
     if (!validation.data) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }

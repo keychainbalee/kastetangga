@@ -9,6 +9,8 @@ import {
   ArrowUpCircle,
   CalendarClock,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   HandCoins,
   Home,
@@ -45,6 +47,7 @@ import {
   type SetoranTujuanType,
   type SetoranWajibItem,
 } from "@/lib/iuran";
+import { validatePasswordStrength } from "@/lib/validators";
 import {
   formatRupiah,
   type AdminKategoriRow,
@@ -178,6 +181,7 @@ export default function AdminDashboardClient({
   const [userNama, setUserNama] = useState("");
   const [userUsername, setUserUsername] = useState("");
   const [userPassword, setUserPassword] = useState("");
+  const [showUserPassword, setShowUserPassword] = useState(false);
   const [userRole, setUserRole] = useState<UserRole>("user");
 
   // Modal Ekspor Excel
@@ -885,6 +889,12 @@ export default function AdminDashboardClient({
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
+    const passwordCheck = validatePasswordStrength(userPassword);
+    if (!passwordCheck.valid) {
+      showAlert("error", passwordCheck.error || "Kata sandi belum memenuhi syarat keamanan.");
+      return;
+    }
+
     setBusy(true);
     clearAlert();
     try {
@@ -910,6 +920,7 @@ export default function AdminDashboardClient({
       setUserNama("");
       setUserUsername("");
       setUserPassword("");
+      setShowUserPassword(false);
       setUserRole("user");
       showAlert(
         "add",
@@ -1722,7 +1733,13 @@ export default function AdminDashboardClient({
         </Dialog>
 
         {/* MODAL TAMBAH USER */}
-        <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
+        <Dialog
+          open={isUserModalOpen}
+          onOpenChange={(open) => {
+            setIsUserModalOpen(open);
+            if (!open) setShowUserPassword(false);
+          }}
+        >
           <DialogContent className="max-w-md">
             <DialogHeader title="Tambah Akun Pengguna" />
 
@@ -1753,18 +1770,77 @@ export default function AdminDashboardClient({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-slate-600">
-                  Kata Sandi (min. 6 karakter)
+                  Kata Sandi (min. 8 karakter: huruf, angka, &amp; simbol)
                 </label>
-                <Input
-                  type="password"
-                  minLength={6}
-                  value={userPassword}
-                  onChange={(e) => setUserPassword(e.target.value)}
-                  placeholder="Minimal 6 karakter"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    type={showUserPassword ? "text" : "password"}
+                    minLength={8}
+                    maxLength={128}
+                    value={userPassword}
+                    onChange={(e) => setUserPassword(e.target.value)}
+                    placeholder="Contoh: Warga#2026!"
+                    autoComplete="new-password"
+                    required
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowUserPassword((prev) => !prev)}
+                    aria-label={
+                      showUserPassword
+                        ? "Sembunyikan kata sandi"
+                        : "Tampilkan kata sandi"
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showUserPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1 pt-0.5 text-[11px]">
+                  <span
+                    className={
+                      userPassword.length >= 8
+                        ? "text-emerald-700 font-semibold"
+                        : "text-slate-500"
+                    }
+                  >
+                    {userPassword.length >= 8 ? "✓" : "•"} Minimal 8 karakter
+                  </span>
+                  <span
+                    className={
+                      /[A-Za-z]/.test(userPassword)
+                        ? "text-emerald-700 font-semibold"
+                        : "text-slate-500"
+                    }
+                  >
+                    {/[A-Za-z]/.test(userPassword) ? "✓" : "•"} Mengandung huruf/kata
+                  </span>
+                  <span
+                    className={
+                      /[0-9]/.test(userPassword)
+                        ? "text-emerald-700 font-semibold"
+                        : "text-slate-500"
+                    }
+                  >
+                    {/[0-9]/.test(userPassword) ? "✓" : "•"} Mengandung angka
+                  </span>
+                  <span
+                    className={
+                      /[^A-Za-z0-9\s]/.test(userPassword)
+                        ? "text-emerald-700 font-semibold"
+                        : "text-slate-500"
+                    }
+                  >
+                    {/[^A-Za-z0-9\s]/.test(userPassword) ? "✓" : "•"} Mengandung simbol
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-1">

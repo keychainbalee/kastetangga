@@ -97,6 +97,13 @@ export const setoranWajib = sqliteTable(
   ]
 );
 
+export const rateLimits = sqliteTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: integer("reset_at").notNull(),
+  blockedUntil: integer("blocked_until").notNull().default(0),
+});
+
 export type UserRole = "admin" | "user";
 export type TransaksiTipe = "masuk" | "keluar";
 export type SetoranTujuan = "rukem" | "rw";

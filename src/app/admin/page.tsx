@@ -26,17 +26,6 @@ import AdminDashboardClient from "@/components/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
 
-function extractErrorMessage(err: unknown): string {
-  if (err instanceof Error) {
-    const cause =
-      "cause" in err && err.cause instanceof Error
-        ? err.cause.message
-        : undefined;
-    return cause ? `${err.message} — ${cause}` : err.message;
-  }
-  return "Koneksi database gagal";
-}
-
 async function fetchAdminDashboardData() {
   await ensureAlokasiColumns();
 
@@ -138,7 +127,7 @@ export default async function AdminPage() {
 
   let batchResult: Awaited<ReturnType<typeof fetchAdminDashboardData>> | null =
     null;
-  let dbErrorDetail: string | null = null;
+  let hasDbError = false;
 
   try {
     batchResult = await fetchAdminDashboardData();
@@ -149,11 +138,11 @@ export default async function AdminPage() {
       batchResult = await fetchAdminDashboardData();
     } catch (retryErr) {
       console.error("Gagal memuat data dashboard admin:", firstErr, retryErr);
-      dbErrorDetail = extractErrorMessage(retryErr);
+      hasDbError = true;
     }
   }
 
-  if (dbErrorDetail || !batchResult) {
+  if (hasDbError || !batchResult) {
     return (
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 animate-fade-in">
         <div className="bg-white border border-rose-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
@@ -164,19 +153,9 @@ export default async function AdminPage() {
             Koneksi ke database sedang terkendala
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Pastikan koneksi internet/Turso aktif, file{" "}
-            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-xs">
-              .env
-            </code>{" "}
-            sudah benar, dan skema tabel sudah diterapkan melalui{" "}
-            <code className="px-1.5 py-0.5 bg-slate-100 rounded text-xs">
-              npx drizzle-kit push
-            </code>
-            .
+            Terjadi gangguan sementara saat mengambil data pengelolaan RT.
+            Silakan coba muat ulang beberapa saat lagi atau periksa log server.
           </p>
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-mono text-rose-800 break-words">
-            Detail error: {dbErrorDetail ?? "Data dashboard tidak tersedia."}
-          </div>
           <div className="pt-2 flex flex-wrap gap-2.5">
             <Link
               href="/admin"

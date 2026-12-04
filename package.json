@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:seed": "tsx src/db/seed.ts",
+    "db:seed:reset": "tsx src/db/seed.ts --reset",
+    "db:sync-admin": "tsx src/db/seed.ts --sync-admin"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -35,5 +38,9 @@
     "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "overrides": {
+    "esbuild": "^0.25.0",
+    "uuid": "^11.1.1"
   }
 }
