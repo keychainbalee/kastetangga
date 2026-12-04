@@ -34,6 +34,21 @@ import {
 } from "@/lib/iuran";
 import { formatRupiah } from "./types";
 
+const BULAN_OPTIONS_LABEL: Record<string, string> = {
+  "01": "Januari",
+  "02": "Februari",
+  "03": "Maret",
+  "04": "April",
+  "05": "Mei",
+  "06": "Juni",
+  "07": "Juli",
+  "08": "Agustus",
+  "09": "September",
+  "10": "Oktober",
+  "11": "November",
+  "12": "Desember",
+};
+
 function getTodayDateString(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -63,6 +78,7 @@ export default function AdminSetoranWajibTab({
   onCancelSetoran: (bulan: string, tujuan: SetoranTujuanType) => Promise<void>;
 }) {
   const [filterTahun, setFilterTahun] = useState("semua");
+  const [filterBulan, setFilterBulan] = useState("semua");
   const [filterStatus, setFilterStatus] = useState<
     "semua" | "belum_selesai" | "selesai"
   >("semua");
@@ -90,6 +106,22 @@ export default function AdminSetoranWajibTab({
     }
     return Array.from(years).sort((a, b) => b.localeCompare(a));
   }, [rekapList]);
+
+  const bulanOptions = useMemo(() => {
+    const months = new Set<string>();
+    for (const item of rekapList) {
+      if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+        continue;
+      }
+      months.add(item.bulan.slice(5, 7));
+    }
+    return Array.from(months).sort((a, b) => a.localeCompare(b));
+  }, [rekapList, filterTahun]);
+
+  const safeFilterBulan =
+    filterBulan === "semua" || bulanOptions.includes(filterBulan)
+      ? filterBulan
+      : "semua";
 
   const summary = useMemo(() => {
     let totalMenunggu = 0;
@@ -122,10 +154,16 @@ export default function AdminSetoranWajibTab({
     };
   }, [rekapList]);
 
-  const pendingPosInFilteredYear = useMemo(() => {
+  const pendingPosInFilteredPeriod = useMemo(() => {
     let count = 0;
     for (const item of rekapList) {
       if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+        continue;
+      }
+      if (
+        safeFilterBulan !== "semua" &&
+        item.bulan.slice(5, 7) !== safeFilterBulan
+      ) {
         continue;
       }
       if (!item.isFuture) {
@@ -136,11 +174,17 @@ export default function AdminSetoranWajibTab({
       if (item.rw.status === "lebih_catat") count += 1;
     }
     return count;
-  }, [rekapList, filterTahun]);
+  }, [rekapList, filterTahun, safeFilterBulan]);
 
   const filteredRekap = useMemo(() => {
     return rekapList.filter((item) => {
       if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+        return false;
+      }
+      if (
+        safeFilterBulan !== "semua" &&
+        item.bulan.slice(5, 7) !== safeFilterBulan
+      ) {
         return false;
       }
       const perluSetor =
@@ -157,7 +201,7 @@ export default function AdminSetoranWajibTab({
       if (filterStatus === "selesai" && !sudahSelesai) return false;
       return true;
     });
-  }, [rekapList, filterTahun, filterStatus]);
+  }, [rekapList, filterTahun, safeFilterBulan, filterStatus]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRekap.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -518,6 +562,7 @@ export default function AdminSetoranWajibTab({
             value={filterTahun}
             onChange={(e) => {
               setFilterTahun(e.target.value);
+              setFilterBulan("semua");
               setCurrentPage(1);
             }}
             className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
@@ -530,16 +575,33 @@ export default function AdminSetoranWajibTab({
             ))}
           </Select>
 
+          <Select
+            aria-label="Filter bulan setoran"
+            value={safeFilterBulan}
+            onChange={(e) => {
+              setFilterBulan(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
+          >
+            <option value="semua">Semua Bulan</option>
+            {bulanOptions.map((bln) => (
+              <option key={bln} value={bln}>
+                {BULAN_OPTIONS_LABEL[bln] ?? bln}
+              </option>
+            ))}
+          </Select>
+
           <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 gap-0.5">
             {(
               [
-                { key: "semua", label: "Semua Bulan" },
+                { key: "semua", label: "Semua" },
                 { key: "belum_selesai", label: "Perlu Disetor" },
                 { key: "selesai", label: "Selesai" },
               ] as const
             ).map((opt) => {
               const showPendingIndicator =
-                opt.key === "belum_selesai" && pendingPosInFilteredYear > 0;
+                opt.key === "belum_selesai" && pendingPosInFilteredPeriod > 0;
               return (
                 <Button
                   key={opt.key}
@@ -566,7 +628,7 @@ export default function AdminSetoranWajibTab({
                           filterStatus === opt.key ? "bg-amber-500" : "bg-white"
                         }`}
                       />
-                      {pendingPosInFilteredYear}
+                      {pendingPosInFilteredPeriod}
                     </span>
                   )}
                 </Button>
