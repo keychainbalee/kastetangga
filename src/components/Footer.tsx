@@ -13,7 +13,7 @@ export default function Footer() {
     <footer className="bg-sky-50/80 text-slate-600 py-10 mt-auto border-t border-sky-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
         <div>
-          <h3 className="text-sky-950 font-bold text-base mb-2">WargaKas RT 05</h3>
+          <h3 className="text-sky-950 font-bold text-base mb-2">Pancaguyub</h3>
           <p className="text-slate-600 leading-relaxed">
             Portal transparansi keuangan dan informasi iuran warga perumahan permata nusa indah RT 05/ RW 17 kelurahan muktiwari kec, cibitung. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
           </p>

@@ -172,7 +172,7 @@ async function buildIuranMatriksWorkbook(tahun: string, blokParam: string) {
   }
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "WargaKas RT 05";
+  workbook.creator = "Pancaguyub RT 05";
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet(`Iuran ${tahun}`, {
@@ -357,7 +357,7 @@ async function buildTransparansiWorkbook(params: {
     saldoAwalPeriode + totalMasukPeriode - totalKeluarPeriode;
 
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "WargaKas RT 05";
+  workbook.creator = "Pancaguyub RT 05";
   workbook.created = new Date();
 
   // ================= SHEET 1: BUKU KAS LENGKAP =================

@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
-  title: "WargaKas - Sistem Transparansi Kas RT 05",
-  description: "Portal transparansi kas dan informasi lingkungan RT 05",
+  title: "Pancaguyub - Sistem Transparansi Kas RT 05",
+  description: "Pancaguyub — Portal transparansi kas dan informasi lingkungan RT 05 / RW 17",
 };
 
 export default function RootLayout({

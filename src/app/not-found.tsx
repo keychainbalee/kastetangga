@@ -20,7 +20,7 @@ export default function NotFound() {
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed">
             Maaf, alamat halaman yang Anda tuju tidak tersedia atau mungkin
-            sudah dipindahkan. Silakan kembali ke menu utama WargaKas RT 05.
+            sudah dipindahkan. Silakan kembali ke menu utama Pancaguyub.
           </p>
         </div>
 

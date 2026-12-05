@@ -368,7 +368,7 @@ export default function AdminDashboardClient({
     setBusy(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      window.dispatchEvent(new Event("wargakas-auth-changed"));
+      window.dispatchEvent(new Event("pancaguyub-auth-changed"));
       router.push("/login");
       router.refresh();
     } finally {
@@ -1205,7 +1205,7 @@ export default function AdminDashboardClient({
               <SystemDateTimeBadge />
             </div>
             <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900">
-              Dashboard Admin RT 05
+              Dashboard Admin Pancaguyub
             </h1>
           </div>
 

@@ -45,7 +45,7 @@ export default function LoginClient({
         return;
       }
 
-      window.dispatchEvent(new Event("wargakas-auth-changed"));
+      window.dispatchEvent(new Event("pancaguyub-auth-changed"));
       router.push("/admin");
       router.refresh();
     } catch {
@@ -58,7 +58,7 @@ export default function LoginClient({
     setLoading(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      window.dispatchEvent(new Event("wargakas-auth-changed"));
+      window.dispatchEvent(new Event("pancaguyub-auth-changed"));
       router.refresh();
     } finally {
       setLoading(false);
@@ -119,7 +119,7 @@ export default function LoginClient({
             <ShieldCheck className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900">
-            Login RT 05
+            Login Pancaguyub
           </h1>
         </div>
 

@@ -17,7 +17,7 @@ export default function AdminAccessDenied({ user }: { user: SessionUser }) {
     setLoading(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      window.dispatchEvent(new Event("wargakas-auth-changed"));
+      window.dispatchEvent(new Event("pancaguyub-auth-changed"));
       router.push("/login");
       router.refresh();
     } finally {

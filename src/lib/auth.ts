@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users, type UserRole } from "@/db/schema";
 
-export const SESSION_COOKIE_NAME = "wargakas_session";
+export const SESSION_COOKIE_NAME = "pancaguyub_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24; // 24 jam
 
 export interface SessionUser {
@@ -37,7 +37,7 @@ function getAuthSecret(): string {
     );
   }
 
-  return "wargakas-rt05-dev-secret-key";
+  return "pancaguyub-rt05-dev-secret-key";
 }
 
 function signPayload(encodedPayload: string): string {

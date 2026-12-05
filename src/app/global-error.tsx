@@ -28,8 +28,8 @@ export default function GlobalError({
               Terjadi Kesalahan Tidak Terduga
             </h1>
             <p className="text-sm text-[#454545] leading-relaxed">
-              Sistem mengalami kendala saat memuat tampilan utama WargaKas RT
-              05. Silakan muat ulang halaman atau kembali ke Beranda.
+              Sistem mengalami kendala saat memuat tampilan utama Pancaguyub
+              (RT 05). Silakan muat ulang halaman atau kembali ke Beranda.
             </p>
             {error.digest && (
               <p className="text-[11px] font-mono text-slate-500 pt-1">
