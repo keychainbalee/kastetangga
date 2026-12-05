@@ -47,8 +47,19 @@ export function isValidBulan(value: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-export function getCurrentYearMonth(): string {
-  const now = new Date();
+export function getCurrentYearMonth(now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+    }).formatToParts(now);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    if (y && m) return `${y}-${m}`;
+  } catch {
+    // Fallback ke waktu lokal server bila Intl timezone tidak tersedia
+  }
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, "0");
   return `${y}-${m}`;
@@ -153,21 +164,27 @@ export function buildSetoranAutoUraian(params: {
   tujuan: SetoranTujuanType;
   bulan: string;
   jumlahKk: number;
+  isEarlyDeposit?: boolean;
 }): string {
   const labelTujuan = params.tujuan === "rukem" ? "Alokasi Rukem" : "Alokasi Kas RW";
   const labelBulan = formatBulanLengkap(params.bulan);
+  if (params.isEarlyDeposit) {
+    return `${labelTujuan} — ${labelBulan} (Setor Lebih Awal)`;
+  }
   return `${labelTujuan} — ${labelBulan} (${params.jumlahKk} KK)`;
 }
 
 /**
  * Menentukan tanggal baris Kas Keluar otomatis untuk bulan periode `ym`:
  * - Jika ada transaksi iuran yang diinput di dalam bulan `ym`, gunakan tanggal inputan terbaru di bulan tersebut.
- * - Jika belum ada inputan di dalam bulan `ym` (misalnya berasal dari uang muka bulan sebelumnya),
- *   gunakan tanggal 1 pada bulan `ym` (`${ym}-01`).
+ * - Jika belum ada inputan di dalam bulan `ym`, tetapi sebelumnya sudah pernah disetor lebih awal sebelum bulan `ym`,
+ *   pertahankan `earlySetorTanggal` agar arus kas bulan sebelumnya tidak bergeser.
+ * - Jika berasal dari uang muka dan belum disetor lebih awal, gunakan tanggal 1 pada bulan `ym` (`${ym}-01`).
  */
 export function resolveTanggalAutoBulan(
   ym: string,
-  txDates: Iterable<string>
+  txDates: Iterable<string>,
+  earlySetorTanggal?: string | null
 ): string {
   const prefix = `${ym}-`;
   let latestInMonth = "";
@@ -176,7 +193,11 @@ export function resolveTanggalAutoBulan(
       latestInMonth = tanggal;
     }
   }
-  return latestInMonth || `${ym}-01`;
+  if (latestInMonth) return latestInMonth;
+  if (earlySetorTanggal && earlySetorTanggal < `${ym}-01`) {
+    return earlySetorTanggal;
+  }
+  return `${ym}-01`;
 }
 
 export interface SetoranWajibItem {

@@ -642,8 +642,9 @@ export default function AdminSetoranWajibTab({
         <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900">
           <CalendarClock className="size-4 shrink-0 text-sky-600" />
           <span>
-            Titipan iuran bulan mendatang (belum jatuh tempo) — otomatis masuk
-            Buku Kas pada tanggal 1 bulan terkait.
+            Titipan iuran bulan mendatang — otomatis masuk Buku Kas tgl 1 bulan
+            terkait, atau langsung tercatat keluar jika klik{" "}
+            <strong>Setor Lebih Awal</strong> (tidak dobel saat bulannya tiba).
           </span>
         </div>
       )}
@@ -893,6 +894,14 @@ export default function AdminSetoranWajibTab({
                 }
                 description={`${formatBulanLengkap(modalTarget.bulan)} • Realisasi: ${formatRupiah(modalTarget.pos.realisasiNominal)}`}
               />
+
+              {modalTarget.isFuture && modalTarget.pos.status !== "ada_susulan" && (
+                <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+                  Setor lebih awal langsung mencatat pengeluaran di Buku Kas
+                  sesuai tanggal setor dan tidak akan terhitung ganda saat
+                  bulan {formatBulanLengkap(modalTarget.bulan)} tiba.
+                </div>
+              )}
 
               {modalTarget.pos.status === "ada_susulan" && (
                 <div className="flex flex-col gap-0.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">

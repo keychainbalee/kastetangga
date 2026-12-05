@@ -4,7 +4,10 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { setoranWajib } from "@/db/schema";
 import { requireAdminApi } from "@/lib/auth";
-import { ensureAlokasiColumns } from "@/lib/kepala-keluarga";
+import {
+  ensureAlokasiColumns,
+  syncPotonganIuranBulanan,
+} from "@/lib/kepala-keluarga";
 import {
   isValidYearMonthInRange,
   parseJsonObject,
@@ -12,8 +15,10 @@ import {
 } from "@/lib/validators";
 
 /**
- * Tab Setoran Wajib berfungsi sebagai pengingat & catatan penyerahan fisik ke Rukem/RW.
- * Perubahan di sini tidak memengaruhi baris maupun saldo pada tabel `transaksi_kas`.
+ * Mencatat status penyetoran fisik ke Rukem/RW.
+ * - Untuk bulan berjalan/lampau: murni pengingat (tidak membuat baris pengeluaran dobel di Buku Kas).
+ * - Untuk bulan mendatang ("Setor Lebih Awal"): otomatis memunculkan baris pengeluaran di Buku Kas
+ *   pada tanggal setor (dan tidak dobel saat bulannya tiba); otomatis dihapus bila dibatalkan sebelum jatuh tempo.
  */
 export async function PUT(request: Request) {
   const auth = await requireAdminApi();
@@ -38,42 +43,48 @@ export async function PUT(request: Request) {
     const { bulan, tujuan, nominalDisetor, tanggalSetor, penerima, catatan } =
       validation.data;
 
-    const [existing] = await db
-      .select({ id: setoranWajib.id })
-      .from(setoranWajib)
-      .where(
-        and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
-      )
-      .limit(1);
+    const saved = await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select({ id: setoranWajib.id })
+        .from(setoranWajib)
+        .where(
+          and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
+        )
+        .limit(1);
 
-    let saved;
-    if (existing) {
-      const [updated] = await db
-        .update(setoranWajib)
-        .set({
-          nominalDisetor,
-          tanggalSetor,
-          penerima,
-          catatan,
-          updatedAt: new Date().toISOString(),
-        })
-        .where(eq(setoranWajib.id, existing.id))
-        .returning();
-      saved = updated;
-    } else {
-      const [created] = await db
-        .insert(setoranWajib)
-        .values({
-          bulan,
-          tujuan,
-          nominalDisetor,
-          tanggalSetor,
-          penerima,
-          catatan,
-        })
-        .returning();
-      saved = created;
-    }
+      let result;
+      if (existing) {
+        const [updated] = await tx
+          .update(setoranWajib)
+          .set({
+            nominalDisetor,
+            tanggalSetor,
+            penerima,
+            catatan,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(setoranWajib.id, existing.id))
+          .returning();
+        result = updated;
+      } else {
+        const [created] = await tx
+          .insert(setoranWajib)
+          .values({
+            bulan,
+            tujuan,
+            nominalDisetor,
+            tanggalSetor,
+            penerima,
+            catatan,
+          })
+          .returning();
+        result = created;
+      }
+
+      await syncPotonganIuranBulanan(tx, [bulan]);
+
+      return result;
+    });
 
     revalidateTag("kas-data", { expire: 0 });
     revalidatePath("/kas");
@@ -107,11 +118,15 @@ export async function DELETE(request: Request) {
       );
     }
 
-    await db
-      .delete(setoranWajib)
-      .where(
-        and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
-      );
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(setoranWajib)
+        .where(
+          and(eq(setoranWajib.bulan, bulan), eq(setoranWajib.tujuan, tujuan))
+        );
+
+      await syncPotonganIuranBulanan(tx, [bulan]);
+    });
 
     revalidateTag("kas-data", { expire: 0 });
     revalidatePath("/kas");
