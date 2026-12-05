@@ -67,17 +67,18 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 bg-sky-500 text-white shadow-sm border-b border-sky-400">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        {/* Logo Pancaguyub */}
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-white text-sky-600 font-extrabold flex items-center justify-center text-sm shadow-xs">
-            PG
-          </div>
-          <div>
-            <span className="font-bold text-white text-sm sm:text-base leading-tight block">
-              Pancaguyub
-            </span>
-            <span className="text-[11px] text-sky-100 block">RT 05 / RW 17 • Muktiwari</span>
-          </div>
+        {/* Wordmark Pancaguyub 05 */}
+        <Link
+          href="/"
+          aria-label="Pancaguyub 05 - Beranda"
+          className="inline-flex items-baseline gap-1.5 select-none transition-opacity duration-200 hover:opacity-90"
+        >
+          <span className="font-brand font-bold text-[22px] sm:text-2xl leading-none tracking-tight text-white">
+            PancaGuyub
+          </span>
+          <span className="font-freestyle text-[22px] sm:text-[26px] leading-none text-sky-200 -rotate-3 inline-block tracking-wide">
+            05
+          </span>
         </Link>
 
         {/* Menu Desktop (Layar Tablet & Laptop) */}
