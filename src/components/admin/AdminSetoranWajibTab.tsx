@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   AlertCircle,
-  BellRing,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,6 +13,12 @@ import {
   RotateCcw,
   Users,
 } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,6 +30,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
 import { Select } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   formatBulanLengkap,
   formatBulanSingkat,
@@ -32,6 +40,7 @@ import {
   type SetoranPosDetail,
   type SetoranTujuanType,
 } from "@/lib/iuran";
+import { cn } from "@/lib/utils";
 import { formatRupiah } from "./types";
 
 const BULAN_OPTIONS_LABEL: Record<string, string> = {
@@ -48,6 +57,8 @@ const BULAN_OPTIONS_LABEL: Record<string, string> = {
   "11": "November",
   "12": "Desember",
 };
+
+type SetoranFilterTab = "berjalan" | "belum_selesai" | "selesai" | "uang_muka";
 
 function getTodayDateString(): string {
   const now = new Date();
@@ -79,44 +90,62 @@ export default function AdminSetoranWajibTab({
 }) {
   const [filterTahun, setFilterTahun] = useState("semua");
   const [filterBulan, setFilterBulan] = useState("semua");
-  const [filterStatus, setFilterStatus] = useState<
-    "semua" | "belum_selesai" | "selesai"
-  >("semua");
+  const [filterStatus, setFilterStatus] =
+    useState<SetoranFilterTab>("berjalan");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
-  const [expandedMonths, setExpandedMonths] = useState<Record<string, boolean>>(
-    {}
-  );
+  const [expandedTxMonths, setExpandedTxMonths] = useState<
+    Record<string, boolean>
+  >({});
   const [confirmCancelKey, setConfirmCancelKey] = useState<string | null>(null);
 
   // Modal catat / edit setoran
   const [modalTarget, setModalTarget] = useState<{
     bulan: string;
     pos: SetoranPosDetail;
+    isFuture: boolean;
   } | null>(null);
   const [formNominal, setFormNominal] = useState("");
   const [formTanggal, setFormTanggal] = useState(getTodayDateString());
   const [formPenerima, setFormPenerima] = useState("");
   const [formCatatan, setFormCatatan] = useState("");
 
+  // Pisahkan daftar berdasarkan scope tab (berjalan/lampau vs uang muka)
+  const scopedBaseList = useMemo(() => {
+    if (filterStatus === "uang_muka") {
+      return rekapList
+        .filter((item) => item.isFuture)
+        .sort((a, b) => a.bulan.localeCompare(b.bulan));
+    }
+    return rekapList.filter((item) => !item.isFuture);
+  }, [rekapList, filterStatus]);
+
   const tahunOptions = useMemo(() => {
     const years = new Set<string>();
-    for (const item of rekapList) {
+    for (const item of scopedBaseList) {
       years.add(item.bulan.slice(0, 4));
     }
     return Array.from(years).sort((a, b) => b.localeCompare(a));
-  }, [rekapList]);
+  }, [scopedBaseList]);
+
+  const safeFilterTahun =
+    filterTahun === "semua" || tahunOptions.includes(filterTahun)
+      ? filterTahun
+      : "semua";
 
   const bulanOptions = useMemo(() => {
     const months = new Set<string>();
-    for (const item of rekapList) {
-      if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+    for (const item of scopedBaseList) {
+      if (
+        safeFilterTahun !== "semua" &&
+        !item.bulan.startsWith(`${safeFilterTahun}-`)
+      ) {
         continue;
       }
       months.add(item.bulan.slice(5, 7));
     }
     return Array.from(months).sort((a, b) => a.localeCompare(b));
-  }, [rekapList, filterTahun]);
+  }, [scopedBaseList, safeFilterTahun]);
 
   const safeFilterBulan =
     filterBulan === "semua" || bulanOptions.includes(filterBulan)
@@ -127,10 +156,14 @@ export default function AdminSetoranWajibTab({
     let totalMenunggu = 0;
     let jumlahPosMenunggu = 0;
     let totalMendatang = 0;
+    let jumlahBulanMendatang = 0;
     let totalSudahDisetor = 0;
     let totalRealisasi = 0;
 
     for (const item of rekapList) {
+      if (item.isFuture) {
+        jumlahBulanMendatang += 1;
+      }
       for (const pos of [item.rukem, item.rw]) {
         totalRealisasi += pos.realisasiNominal;
         totalSudahDisetor += pos.nominalDisetor;
@@ -149,36 +182,30 @@ export default function AdminSetoranWajibTab({
       totalMenunggu,
       jumlahPosMenunggu,
       totalMendatang,
+      jumlahBulanMendatang,
       totalSudahDisetor,
       totalRealisasi,
     };
   }, [rekapList]);
 
-  const pendingPosInFilteredPeriod = useMemo(() => {
+  const pendingPosCount = useMemo(() => {
     let count = 0;
     for (const item of rekapList) {
-      if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
-        continue;
-      }
-      if (
-        safeFilterBulan !== "semua" &&
-        item.bulan.slice(5, 7) !== safeFilterBulan
-      ) {
-        continue;
-      }
-      if (!item.isFuture) {
-        if (item.rukem.sisaBelumDisetor > 0) count += 1;
-        if (item.rw.sisaBelumDisetor > 0) count += 1;
-      }
+      if (item.isFuture) continue;
+      if (item.rukem.sisaBelumDisetor > 0) count += 1;
+      if (item.rw.sisaBelumDisetor > 0) count += 1;
       if (item.rukem.status === "lebih_catat") count += 1;
       if (item.rw.status === "lebih_catat") count += 1;
     }
     return count;
-  }, [rekapList, filterTahun, safeFilterBulan]);
+  }, [rekapList]);
 
   const filteredRekap = useMemo(() => {
-    return rekapList.filter((item) => {
-      if (filterTahun !== "semua" && !item.bulan.startsWith(`${filterTahun}-`)) {
+    return scopedBaseList.filter((item) => {
+      if (
+        safeFilterTahun !== "semua" &&
+        !item.bulan.startsWith(`${safeFilterTahun}-`)
+      ) {
         return false;
       }
       if (
@@ -187,21 +214,22 @@ export default function AdminSetoranWajibTab({
       ) {
         return false;
       }
+
+      if (filterStatus === "uang_muka" || filterStatus === "berjalan") {
+        return true;
+      }
+
       const perluSetor =
-        (!item.isFuture &&
-          (item.rukem.sisaBelumDisetor > 0 || item.rw.sisaBelumDisetor > 0)) ||
+        item.rukem.sisaBelumDisetor > 0 ||
+        item.rw.sisaBelumDisetor > 0 ||
         item.rukem.status === "lebih_catat" ||
         item.rw.status === "lebih_catat";
-      const sudahSelesai =
-        !perluSetor &&
-        (!item.isFuture ||
-          (item.rukem.sisaBelumDisetor === 0 &&
-            item.rw.sisaBelumDisetor === 0));
-      if (filterStatus === "belum_selesai" && !perluSetor) return false;
-      if (filterStatus === "selesai" && !sudahSelesai) return false;
+
+      if (filterStatus === "belum_selesai") return perluSetor;
+      if (filterStatus === "selesai") return !perluSetor;
       return true;
     });
-  }, [rekapList, filterTahun, safeFilterBulan, filterStatus]);
+  }, [scopedBaseList, safeFilterTahun, safeFilterBulan, filterStatus]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRekap.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
@@ -210,12 +238,16 @@ export default function AdminSetoranWajibTab({
     return filteredRekap.slice(start, start + pageSize);
   }, [filteredRekap, safePage, pageSize]);
 
-  const toggleExpand = (bulan: string) => {
-    setExpandedMonths((prev) => ({ ...prev, [bulan]: !prev[bulan] }));
+  const toggleTxDetail = (bulan: string) => {
+    setExpandedTxMonths((prev) => ({ ...prev, [bulan]: !prev[bulan] }));
   };
 
-  const openSetoranModal = (bulan: string, pos: SetoranPosDetail) => {
-    setModalTarget({ bulan, pos });
+  const openSetoranModal = (
+    bulan: string,
+    pos: SetoranPosDetail,
+    isFuture: boolean
+  ) => {
+    setModalTarget({ bulan, pos, isFuture });
     setFormNominal(
       String(
         pos.realisasiNominal > 0
@@ -255,37 +287,19 @@ export default function AdminSetoranWajibTab({
   };
 
   const renderPosCard = (
-    bulan: string,
-    pos: SetoranPosDetail,
-    jumlahKkTarget: number,
-    isFuture: boolean
+    item: RekapSetoranBulananItem,
+    pos: SetoranPosDetail
   ) => {
     const labelPos = pos.tujuan === "rukem" ? "Alokasi Rukem" : "Alokasi Kas RW";
-    const tarifPos =
-      pos.tujuan === "rukem"
-        ? pengaturanIuran.alokasiRukem
-        : pengaturanIuran.alokasiRw;
-    const progressPct =
-      pos.targetNominal > 0
-        ? Math.min(100, Math.round((pos.realisasiNominal / pos.targetNominal) * 100))
-        : pos.realisasiNominal > 0
-          ? 100
-          : 0;
-    const cancelKey = `${bulan}:${pos.tujuan}`;
+    const cancelKey = `${item.bulan}:${pos.tujuan}`;
 
     return (
-      <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3.5 sm:p-4 space-y-3 flex flex-col justify-between">
-        <div className="space-y-2.5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 block">
-                {labelPos}
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Tarif {formatRupiah(tarifPos)}/bln • Target {jumlahKkTarget} KK:{" "}
-                <strong>{formatRupiah(pos.targetNominal)}</strong>
-              </span>
-            </div>
+      <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+              {labelPos}
+            </span>
 
             {pos.status === "sudah_disetor" && (
               <Badge variant="success" className="shrink-0">
@@ -293,25 +307,19 @@ export default function AdminSetoranWajibTab({
               </Badge>
             )}
             {pos.status === "belum_disetor" &&
-              (isFuture ? (
+              (item.isFuture ? (
                 <Badge variant="sky" className="shrink-0">
-                  Periode Mendatang (Bayar di Muka)
+                  Belum Jatuh Tempo
                 </Badge>
               ) : (
-                <Badge
-                  variant="destructive"
-                  className="shrink-0 inline-flex items-center gap-1"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                <Badge variant="destructive" className="shrink-0 gap-1">
+                  <span className="size-1.5 rounded-full bg-white animate-pulse" />
                   Belum Disetor
                 </Badge>
               ))}
             {pos.status === "ada_susulan" && (
-              <Badge
-                variant="warning"
-                className="shrink-0 inline-flex items-center gap-1"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-900 animate-pulse" />
+              <Badge variant="warning" className="shrink-0 gap-1">
+                <span className="size-1.5 rounded-full bg-amber-900 animate-pulse" />
                 Susulan +{formatRupiah(pos.sisaBelumDisetor)}
               </Badge>
             )}
@@ -322,101 +330,68 @@ export default function AdminSetoranWajibTab({
             )}
             {pos.status === "kosong" && (
               <Badge variant="secondary" className="shrink-0">
-                Belum Ada Iuran
+                Kosong
               </Badge>
             )}
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-lg font-black text-slate-900">
-                {formatRupiah(pos.realisasiNominal)}
-              </span>
-              <span className="text-[11px] font-semibold text-slate-500">
-                {progressPct}% dari target
-              </span>
-            </div>
-
-            <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all ${
-                  pos.status === "sudah_disetor"
-                    ? "bg-emerald-500"
-                    : pos.tujuan === "rukem"
-                      ? "bg-rose-500"
-                      : "bg-amber-500"
-                }`}
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-
-            <p className="text-[11px] text-slate-500">
-              {pos.selisihTarget > 0 ? (
-                <>
-                  Belum terkumpul dari target:{" "}
-                  <strong className="text-slate-700">
-                    {formatRupiah(pos.selisihTarget)}
-                  </strong>
-                </>
-              ) : pos.targetNominal > 0 ? (
-                <span className="text-emerald-700 font-medium">
-                  Realisasi memenuhi / melebihi target bulanan
-                </span>
-              ) : (
-                "Tidak ada target KK pada bulan ini"
-              )}
-            </p>
-
-            {isFuture && pos.status === "belum_disetor" && (
-              <p className="text-[11px] text-sky-700 font-medium">
-                Tanda bayar di muka: baru masuk output Buku Kas saat bulan ini tiba.
-              </p>
-            )}
-            {!isFuture && pos.status === "belum_disetor" && (
-              <p className="text-[11px] text-rose-700 font-medium">
-                Pengingat: dana sudah dialokasikan di Buku Kas, silakan setor fisik ke pengurus.
-              </p>
-            )}
-            {pos.status === "ada_susulan" && (
-              <p className="text-[11px] text-amber-700 font-medium">
-                Pengingat: ada tambahan iuran susulan yang perlu diserahkan.
-              </p>
-            )}
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-xl font-black text-slate-900">
+              {formatRupiah(pos.realisasiNominal)}
+            </span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {item.jumlahBulanIuranMasuk}/{item.jumlahKkTarget} KK
+              {item.isFuture && ` • Aktif 1 ${formatBulanSingkat(item.bulan)}`}
+            </span>
           </div>
 
           {pos.setoranId !== null && (
-            <div className="rounded-lg bg-white border border-slate-200 px-3 py-2 text-xs space-y-0.5">
+            <div className="flex flex-col gap-0.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
               <div className="flex items-center justify-between gap-2 text-slate-700">
                 <span className="font-semibold">
-                  Tercatat disetor: {formatRupiah(pos.nominalDisetor)}
+                  Disetor: {formatRupiah(pos.nominalDisetor)}
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">
+                <span className="font-mono text-[11px] text-muted-foreground">
                   {pos.tanggalSetor}
                 </span>
               </div>
               {pos.penerima && (
-                <p className="text-[11px] text-slate-600">
+                <span className="text-[11px] text-slate-600">
                   Penerima: <strong>{pos.penerima}</strong>
-                </p>
+                </span>
               )}
               {pos.catatan && (
-                <p className="text-[11px] text-slate-500">{pos.catatan}</p>
+                <span className="text-[11px] text-muted-foreground">
+                  {pos.catatan}
+                </span>
               )}
             </div>
           )}
         </div>
 
-        {/* Tombol Aksi Penyetoran */}
-        <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1 border-t border-slate-200/80">
-          {pos.status === "belum_disetor" && (
+        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-200/70 pt-2.5">
+          {pos.status === "belum_disetor" && item.isFuture && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={busy}
+              onClick={() => openSetoranModal(item.bulan, pos, true)}
+            >
+              <CalendarClock data-icon="inline-start" className="size-3.5" />
+              Setor Lebih Awal
+            </Button>
+          )}
+
+          {pos.status === "belum_disetor" && !item.isFuture && (
             <Button
               type="button"
               variant="success"
               size="xs"
               disabled={busy}
-              onClick={() => openSetoranModal(bulan, pos)}
+              onClick={() => openSetoranModal(item.bulan, pos, false)}
             >
-              <CheckCircle2 className="w-3.5 h-3.5" />
+              <CheckCircle2 data-icon="inline-start" className="size-3.5" />
               Tandai Sudah Disetor
             </Button>
           )}
@@ -427,10 +402,10 @@ export default function AdminSetoranWajibTab({
               variant="warning"
               size="xs"
               disabled={busy}
-              onClick={() => openSetoranModal(bulan, pos)}
+              onClick={() => openSetoranModal(item.bulan, pos, item.isFuture)}
             >
-              <AlertCircle className="w-3.5 h-3.5" />
-              Perbarui Setoran Susulan
+              <AlertCircle data-icon="inline-start" className="size-3.5" />
+              Perbarui Susulan
             </Button>
           )}
 
@@ -440,10 +415,10 @@ export default function AdminSetoranWajibTab({
               variant="outline"
               size="xs"
               disabled={busy}
-              onClick={() => openSetoranModal(bulan, pos)}
+              onClick={() => openSetoranModal(item.bulan, pos, item.isFuture)}
             >
-              <Pencil className="w-3.5 h-3.5" />
-              Edit Setoran
+              <Pencil data-icon="inline-start" className="size-3.5" />
+              Edit
             </Button>
           )}
 
@@ -455,7 +430,7 @@ export default function AdminSetoranWajibTab({
                   variant="destructive"
                   size="xs"
                   disabled={busy}
-                  onClick={() => handleConfirmCancel(bulan, pos.tujuan)}
+                  onClick={() => handleConfirmCancel(item.bulan, pos.tujuan)}
                 >
                   Ya, Batalkan
                 </Button>
@@ -475,9 +450,9 @@ export default function AdminSetoranWajibTab({
                 size="xs"
                 disabled={busy}
                 onClick={() => setConfirmCancelKey(cancelKey)}
-                className="text-slate-500 hover:text-red-600"
+                className="text-muted-foreground hover:text-destructive"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw data-icon="inline-start" className="size-3.5" />
                 Batalkan
               </Button>
             ))}
@@ -487,371 +462,401 @@ export default function AdminSetoranWajibTab({
   };
 
   return (
-    <div className="space-y-5">
-      {/* Banner Pengingat Fungsi Tab Setoran Wajib */}
-      <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-950">
-        <BellRing className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong>Pengingat Penyetoran Fisik:</strong> Status di tab ini hanya
-          berfungsi sebagai penanda &amp; catatan penyerahan uang ke pengurus
-          Rukem/RW dan <strong>tidak mengubah baris maupun saldo Buku Kas</strong>.
-          Uang muka bulan mendatang ditandai{" "}
-          <strong>Periode Mendatang (Bayar di Muka)</strong> dan otomatis masuk
-          output Buku Kas saat bulan tersebut tiba.
-        </p>
-      </div>
-
+    <div className="flex flex-col gap-5">
       {/* 1. Ringkasan 3 KPI Setoran Wajib */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <Card className="bg-amber-500 border-amber-500 text-white p-4 sm:p-5 shadow-sm space-y-1">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <Card className="flex flex-col gap-1 border-amber-500 bg-amber-500 p-4 text-white shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-amber-50">
             <span className="text-xs font-bold uppercase tracking-wider">
               Menunggu Disetor
             </span>
-            <Clock className="w-4 h-4" />
+            <Clock className="size-4" />
           </div>
           <p className="text-2xl font-black">
             {formatRupiah(summary.totalMenunggu)}
           </p>
-          <span className="text-xs text-amber-50 block">
+          <span className="text-xs text-amber-50">
             {summary.jumlahPosMenunggu > 0
-              ? `${summary.jumlahPosMenunggu} pos Rukem/RW periode berjalan/lewat`
-              : "Semua periode berjalan sudah disetor"}
-            {summary.totalMendatang > 0 &&
-              ` • +${formatRupiah(summary.totalMendatang)} periode mendatang`}
+              ? `${summary.jumlahPosMenunggu} pos bulan berjalan/lewat`
+              : "Semua bulan berjalan sudah disetor"}
           </span>
         </Card>
 
-        <Card className="bg-emerald-500 border-emerald-500 text-white p-4 sm:p-5 shadow-sm space-y-1">
+        <Card className="flex flex-col gap-1 border-emerald-500 bg-emerald-500 p-4 text-white shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-emerald-50">
             <span className="text-xs font-bold uppercase tracking-wider">
               Total Sudah Disetor
             </span>
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 className="size-4" />
           </div>
           <p className="text-2xl font-black">
             {formatRupiah(summary.totalSudahDisetor)}
           </p>
-          <span className="text-xs text-emerald-50 block">
-            Akumulasi diserahkan ke Rukem & RW
+          <span className="text-xs text-emerald-50">
+            Diserahkan ke Rukem &amp; RW
           </span>
         </Card>
 
-        <Card className="bg-sky-600 border-sky-600 text-white p-4 sm:p-5 shadow-sm space-y-1">
+        <Card className="flex flex-col gap-1 border-sky-600 bg-sky-600 p-4 text-white shadow-sm sm:p-5">
           <div className="flex items-center justify-between text-sky-100">
             <span className="text-xs font-bold uppercase tracking-wider">
-              Total Realisasi Potongan
+              Total Realisasi
             </span>
-            <HandCoins className="w-4 h-4" />
+            <HandCoins className="size-4" />
           </div>
           <p className="text-2xl font-black">
             {formatRupiah(summary.totalRealisasi)}
           </p>
-          <span className="text-xs text-sky-100 block">
-            Tarif aktif: {formatRupiah(pengaturanIuran.alokasiRukem)} Rukem •{" "}
-            {formatRupiah(pengaturanIuran.alokasiRw)} RW
+          <span className="text-xs text-sky-100">
+            {summary.totalMendatang > 0
+              ? `Termasuk ${formatRupiah(summary.totalMendatang)} uang muka`
+              : `Rukem ${formatRupiah(pengaturanIuran.alokasiRukem)} • RW ${formatRupiah(pengaturanIuran.alokasiRw)}`}
           </span>
         </Card>
       </div>
 
-      {/* 2. Filter Bar */}
-      <Card className="p-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+      {/* 2. Filter Bar dengan Pemisahan Jelas Tab Uang Muka */}
+      <Card className="flex flex-col items-stretch justify-between gap-3 p-4 lg:flex-row lg:items-center">
         <div className="flex flex-wrap items-center gap-2.5">
-          <Select
-            aria-label="Filter tahun setoran"
-            value={filterTahun}
-            onChange={(e) => {
-              setFilterTahun(e.target.value);
-              setFilterBulan("semua");
-              setCurrentPage(1);
+          <Tabs
+            value={filterStatus}
+            onValueChange={(nextValue) => {
+              if (
+                nextValue === "berjalan" ||
+                nextValue === "belum_selesai" ||
+                nextValue === "selesai" ||
+                nextValue === "uang_muka"
+              ) {
+                setFilterStatus(nextValue);
+                setFilterTahun("semua");
+                setFilterBulan("semua");
+                setCurrentPage(1);
+              }
             }}
-            className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
           >
-            <option value="semua">Semua Tahun</option>
-            {tahunOptions.map((thn) => (
-              <option key={thn} value={thn}>
-                Tahun {thn}
-              </option>
-            ))}
-          </Select>
-
-          <Select
-            aria-label="Filter bulan setoran"
-            value={safeFilterBulan}
-            onChange={(e) => {
-              setFilterBulan(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-auto font-semibold text-slate-700 text-xs sm:text-sm"
-          >
-            <option value="semua">Semua Bulan</option>
-            {bulanOptions.map((bln) => (
-              <option key={bln} value={bln}>
-                {BULAN_OPTIONS_LABEL[bln] ?? bln}
-              </option>
-            ))}
-          </Select>
-
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 gap-0.5">
-            {(
-              [
-                { key: "semua", label: "Semua" },
-                { key: "belum_selesai", label: "Perlu Disetor" },
-                { key: "selesai", label: "Selesai" },
-              ] as const
-            ).map((opt) => {
-              const showPendingIndicator =
-                opt.key === "belum_selesai" && pendingPosInFilteredPeriod > 0;
-              return (
-                <Button
-                  key={opt.key}
-                  type="button"
-                  size="xs"
-                  variant={filterStatus === opt.key ? "default" : "ghost"}
-                  onClick={() => {
-                    setFilterStatus(opt.key);
-                    setCurrentPage(1);
-                  }}
-                  className="rounded-lg gap-1.5"
-                >
-                  <span>{opt.label}</span>
-                  {showPendingIndicator && (
+            <TabsList className="flex-wrap border border-slate-200 bg-slate-50">
+              <TabsTrigger
+                value="berjalan"
+                className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Berjalan
+              </TabsTrigger>
+              <TabsTrigger
+                value="belum_selesai"
+                className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <span>Perlu Disetor</span>
+                {pendingPosCount > 0 && (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold",
+                      filterStatus === "belum_selesai"
+                        ? "bg-white text-amber-600"
+                        : "bg-amber-500 text-white"
+                    )}
+                  >
                     <span
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        filterStatus === opt.key
-                          ? "bg-white text-amber-600"
-                          : "bg-amber-500 text-white"
-                      }`}
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-                          filterStatus === opt.key ? "bg-amber-500" : "bg-white"
-                        }`}
-                      />
-                      {pendingPosInFilteredPeriod}
-                    </span>
-                  )}
-                </Button>
-              );
-            })}
+                      className={cn(
+                        "size-1.5 rounded-full animate-pulse",
+                        filterStatus === "belum_selesai"
+                          ? "bg-amber-500"
+                          : "bg-white"
+                      )}
+                    />
+                    {pendingPosCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger
+                value="selesai"
+                className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                Selesai
+              </TabsTrigger>
+              <TabsTrigger
+                value="uang_muka"
+                className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+              >
+                <span>Uang Muka</span>
+                {summary.jumlahBulanMendatang > 0 && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] font-extrabold",
+                      filterStatus === "uang_muka"
+                        ? "bg-white text-sky-700"
+                        : "bg-sky-100 text-sky-800"
+                    )}
+                  >
+                    {summary.jumlahBulanMendatang}
+                  </span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <div className="flex items-center gap-2">
+            <Select
+              aria-label="Filter tahun setoran"
+              value={safeFilterTahun}
+              onChange={(e) => {
+                setFilterTahun(e.target.value);
+                setFilterBulan("semua");
+                setCurrentPage(1);
+              }}
+              className="w-auto text-xs font-semibold text-slate-700"
+            >
+              <option value="semua">Semua Tahun</option>
+              {tahunOptions.map((thn) => (
+                <option key={thn} value={thn}>
+                  {thn}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filter bulan setoran"
+              value={safeFilterBulan}
+              onChange={(e) => {
+                setFilterBulan(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-auto text-xs font-semibold text-slate-700"
+            >
+              <option value="semua">Semua Bulan</option>
+              {bulanOptions.map((bln) => (
+                <option key={bln} value={bln}>
+                  {BULAN_OPTIONS_LABEL[bln] ?? bln}
+                </option>
+              ))}
+            </Select>
           </div>
         </div>
 
-        <span className="text-xs text-slate-500">
-          Menampilkan <strong>{filteredRekap.length}</strong> periode bulan
+        <span className="text-xs text-muted-foreground">
+          <strong>{filteredRekap.length}</strong> periode
         </span>
       </Card>
 
-      {/* 3. Daftar Kartu Rekap per Bulan */}
+      {/* Info singkat khusus saat membuka tab Uang Muka */}
+      {filterStatus === "uang_muka" && (
+        <div className="flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900">
+          <CalendarClock className="size-4 shrink-0 text-sky-600" />
+          <span>
+            Titipan iuran bulan mendatang (belum jatuh tempo) — otomatis masuk
+            Buku Kas pada tanggal 1 bulan terkait.
+          </span>
+        </div>
+      )}
+
+      {/* 3. Daftar Dropdown (Accordion) per Bulan */}
       {filteredRekap.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-slate-500">
-          Tidak ada periode bulan yang cocok dengan filter ini.
+        <Card className="p-10 text-center text-sm text-muted-foreground">
+          {filterStatus === "uang_muka"
+            ? "Belum ada pembayaran uang muka untuk bulan mendatang."
+            : "Tidak ada periode bulan yang cocok dengan filter ini."}
         </Card>
       ) : (
-        <div className="space-y-4">
-          {paginatedRekap.map((item) => {
-            const isExpanded = Boolean(expandedMonths[item.bulan]);
-            const totalWajibBulan =
-              item.rukem.realisasiNominal + item.rw.realisasiNominal;
-            const totalSisaBulan =
-              item.rukem.sisaBelumDisetor + item.rw.sisaBelumDisetor;
+        <div className="flex flex-col gap-3">
+          <Accordion
+            multiple
+            defaultValue={[]}
+            className="flex flex-col gap-3"
+          >
+            {paginatedRekap.map((item) => {
+              const isTxExpanded = Boolean(expandedTxMonths[item.bulan]);
+              const totalWajibBulan =
+                item.rukem.realisasiNominal + item.rw.realisasiNominal;
+              const totalSisaBulan =
+                item.rukem.sisaBelumDisetor + item.rw.sisaBelumDisetor;
 
-            return (
-              <Card key={item.bulan} className="overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-sky-50/40">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-extrabold text-slate-900">
+              return (
+                <AccordionItem
+                  key={item.bulan}
+                  value={item.bulan}
+                  className="overflow-hidden rounded-2xl border border-sky-200/80 bg-card shadow-xs not-last:border-b"
+                >
+                  <AccordionTrigger
+                    iconPosition="left"
+                    className="px-4 py-3.5 hover:bg-sky-50/40 hover:no-underline sm:px-5 sm:py-4 cursor-pointer"
+                  >
+                    <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-slate-900 sm:text-base">
                         {formatBulanLengkap(item.bulan)}
-                      </h3>
-                      {item.isFuture && (
-                        <Badge variant="sky" className="text-[11px]">
-                          Periode Mendatang
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-600 mt-0.5">
-                      <strong>{item.jumlahBulanIuranMasuk} KK</strong> sudah
-                      bayar iuran bulan ini • Target{" "}
-                      <strong>{item.jumlahKkTarget} KK</strong> wajib • Total
-                      realisasi setoran:{" "}
-                      <strong className="text-slate-900">
-                        {formatRupiah(totalWajibBulan)}
-                      </strong>
-                    </p>
-                  </div>
+                      </span>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {item.isFuture && totalSisaBulan > 0 ? (
-                      <Badge variant="sky">
-                        Bayar di muka: {formatRupiah(totalSisaBulan)}
-                      </Badge>
-                    ) : totalSisaBulan > 0 ? (
-                      <Badge variant="warning">
-                        Belum disetor: {formatRupiah(totalSisaBulan)}
-                      </Badge>
-                    ) : totalWajibBulan > 0 ? (
-                      <Badge variant="success">Semua Pos Sudah Disetor</Badge>
-                    ) : (
-                      <Badge variant="secondary">Belum Ada Realisasi</Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 sm:p-5 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {renderPosCard(
-                      item.bulan,
-                      item.rukem,
-                      item.jumlahKkTarget,
-                      item.isFuture
-                    )}
-                    {renderPosCard(
-                      item.bulan,
-                      item.rw,
-                      item.jumlahKkTarget,
-                      item.isFuture
-                    )}
-                  </div>
-
-                  {/* Accordion Rincian KK Penyumbang Bulan Ini */}
-                  {item.kontribusiList.length > 0 && (
-                    <div className="border-t border-slate-100 pt-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(item.bulan)}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 cursor-pointer"
-                      >
-                        <Users className="w-3.5 h-3.5" />
-                        {isExpanded
-                          ? "Sembunyikan Rincian Pembayaran KK"
-                          : `Lihat Rincian ${item.kontribusiList.length} Transaksi KK Penyumbang`}
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
+                      <div className="flex items-center gap-2">
+                        {item.isFuture && totalSisaBulan > 0 ? (
+                          <Badge variant="sky">
+                            Uang Muka: {formatRupiah(totalSisaBulan)}
+                          </Badge>
+                        ) : totalSisaBulan > 0 ? (
+                          <Badge variant="warning">
+                            Belum Disetor: {formatRupiah(totalSisaBulan)}
+                          </Badge>
+                        ) : totalWajibBulan > 0 ? (
+                          <Badge variant="success">Sudah Disetor</Badge>
                         ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
+                          <Badge variant="secondary">Belum Ada Iuran</Badge>
                         )}
-                      </button>
+                      </div>
+                    </div>
+                  </AccordionTrigger>
 
-                      {isExpanded && (
-                        <div className="mt-3 border border-slate-200 rounded-xl overflow-hidden">
-                          <div className="divide-y divide-slate-100 sm:hidden">
-                            {item.kontribusiList.map((k) => (
-                              <div
-                                key={k.transaksiId}
-                                className="p-3 bg-white space-y-1 text-xs"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="font-bold text-slate-900">
-                                    {k.namaKepalaKeluarga}
-                                  </span>
-                                  <span className="font-mono text-[11px] text-slate-500">
-                                    {k.tanggal}
-                                  </span>
-                                </div>
-                                <p className="text-[11px] text-slate-500">
-                                  {k.blok} • {k.namaRumah} •{" "}
-                                  {k.bulanIuran.map(formatBulanSingkat).join(", ")}
-                                  {k.sifatBayar === "bayar_di_muka" && (
-                                    <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-semibold">
-                                      Bayar di muka
-                                    </span>
-                                  )}
-                                  {k.sifatBayar === "susulan" && (
-                                    <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">
-                                      Susulan
-                                    </span>
-                                  )}
-                                </p>
-                                <div className="flex items-center justify-between pt-1 font-semibold">
-                                  <span className="text-rose-700">
-                                    Rukem: {formatRupiah(k.nominalRukem)}
-                                  </span>
-                                  <span className="text-amber-700">
-                                    RW: {formatRupiah(k.nominalRw)}
-                                  </span>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
+                  <AccordionContent className="px-4 pb-4 sm:px-5 sm:pb-5">
+                    <div className="flex flex-col gap-4">
+                      <Separator />
 
-                          <div className="hidden sm:block overflow-x-auto">
-                            <table className="w-full text-left text-xs border-collapse">
-                              <thead>
-                                <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
-                                  <th className="py-2 px-3 font-bold">Tanggal</th>
-                                  <th className="py-2 px-3 font-bold">
-                                    Kepala Keluarga
-                                  </th>
-                                  <th className="py-2 px-3 font-bold">
-                                    Bulan Dibayar
-                                  </th>
-                                  <th className="py-2 px-3 font-bold text-right">
-                                    Rukem
-                                  </th>
-                                  <th className="py-2 px-3 font-bold text-right">
-                                    Kas RW
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 bg-white">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        {renderPosCard(item, item.rukem)}
+                        {renderPosCard(item, item.rw)}
+                      </div>
+
+                      {item.kontribusiList.length > 0 && (
+                        <div className="flex flex-col gap-3">
+                          <button
+                            type="button"
+                            onClick={() => toggleTxDetail(item.bulan)}
+                            className="inline-flex w-fit items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900 cursor-pointer"
+                          >
+                            <Users className="size-3.5" />
+                            <span>
+                              {isTxExpanded
+                                ? "Sembunyikan rincian transaksi"
+                                : `Lihat rincian transaksi (${item.kontribusiList.length})`}
+                            </span>
+                            {isTxExpanded ? (
+                              <ChevronUp className="size-3.5" />
+                            ) : (
+                              <ChevronDown className="size-3.5" />
+                            )}
+                          </button>
+
+                          {isTxExpanded && (
+                            <div className="overflow-hidden rounded-xl border border-slate-200">
+                              <div className="divide-y divide-slate-100 sm:hidden">
                                 {item.kontribusiList.map((k) => (
-                                  <tr key={k.transaksiId}>
-                                    <td className="py-2 px-3 font-mono text-slate-500 whitespace-nowrap">
-                                      {k.tanggal}
-                                    </td>
-                                    <td className="py-2 px-3">
-                                      <span className="font-semibold text-slate-900">
+                                  <div
+                                    key={k.transaksiId}
+                                    className="flex flex-col gap-1 bg-white p-3 text-xs"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold text-slate-900">
                                         {k.namaKepalaKeluarga}
-                                      </span>{" "}
-                                      <span className="text-slate-500">
-                                        ({k.blok} • {k.namaRumah})
                                       </span>
-                                    </td>
-                                    <td className="py-2 px-3 text-slate-600">
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        <span>
-                                          {k.bulanIuran
-                                            .map(formatBulanSingkat)
-                                            .join(", ")}
-                                        </span>
-                                        {k.sifatBayar === "bayar_di_muka" && (
-                                          <Badge
-                                            variant="sky"
-                                            className="text-[10px] py-0"
-                                          >
-                                            Bayar di muka
-                                          </Badge>
-                                        )}
-                                        {k.sifatBayar === "susulan" && (
-                                          <Badge
-                                            variant="warning"
-                                            className="text-[10px] py-0"
-                                          >
-                                            Susulan
-                                          </Badge>
-                                        )}
-                                      </div>
-                                    </td>
-                                    <td className="py-2 px-3 text-right font-bold text-rose-700 whitespace-nowrap">
-                                      {formatRupiah(k.nominalRukem)}
-                                    </td>
-                                    <td className="py-2 px-3 text-right font-bold text-amber-700 whitespace-nowrap">
-                                      {formatRupiah(k.nominalRw)}
-                                    </td>
-                                  </tr>
+                                      <span className="font-mono text-[11px] text-muted-foreground">
+                                        {k.tanggal}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                      <span>
+                                        {k.blok} • {k.namaRumah}
+                                      </span>
+                                      {k.sifatBayar === "bayar_di_muka" && (
+                                        <Badge
+                                          variant="sky"
+                                          className="py-0 text-[10px]"
+                                        >
+                                          Bayar di muka
+                                        </Badge>
+                                      )}
+                                      {k.sifatBayar === "susulan" && (
+                                        <Badge
+                                          variant="warning"
+                                          className="py-0 text-[10px]"
+                                        >
+                                          Susulan
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <div className="flex items-center justify-between pt-1 font-semibold">
+                                      <span className="text-rose-700">
+                                        Rukem: {formatRupiah(k.nominalRukem)}
+                                      </span>
+                                      <span className="text-amber-700">
+                                        RW: {formatRupiah(k.nominalRw)}
+                                      </span>
+                                    </div>
+                                  </div>
                                 ))}
-                              </tbody>
-                            </table>
-                          </div>
+                              </div>
+
+                              <div className="hidden overflow-x-auto sm:block">
+                                <table className="w-full border-collapse text-left text-xs">
+                                  <thead>
+                                    <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                                      <th className="px-3 py-2 font-bold">
+                                        Tanggal Bayar
+                                      </th>
+                                      <th className="px-3 py-2 font-bold">
+                                        Kepala Keluarga
+                                      </th>
+                                      <th className="px-3 py-2 font-bold">
+                                        Keterangan
+                                      </th>
+                                      <th className="px-3 py-2 text-right font-bold">
+                                        Rukem
+                                      </th>
+                                      <th className="px-3 py-2 text-right font-bold">
+                                        Kas RW
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 bg-white">
+                                    {item.kontribusiList.map((k) => (
+                                      <tr key={k.transaksiId}>
+                                        <td className="whitespace-nowrap px-3 py-2 font-mono text-muted-foreground">
+                                          {k.tanggal}
+                                        </td>
+                                        <td className="px-3 py-2">
+                                          <span className="font-semibold text-slate-900">
+                                            {k.namaKepalaKeluarga}
+                                          </span>{" "}
+                                          <span className="text-muted-foreground">
+                                            ({k.blok} • {k.namaRumah})
+                                          </span>
+                                        </td>
+                                        <td className="px-3 py-2">
+                                          {k.sifatBayar === "bayar_di_muka" ? (
+                                            <Badge
+                                              variant="sky"
+                                              className="py-0 text-[10px]"
+                                            >
+                                              Bayar di muka
+                                            </Badge>
+                                          ) : k.sifatBayar === "susulan" ? (
+                                            <Badge
+                                              variant="warning"
+                                              className="py-0 text-[10px]"
+                                            >
+                                              Susulan
+                                            </Badge>
+                                          ) : (
+                                            <span className="text-muted-foreground">
+                                              Bulan berjalan
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-rose-700">
+                                          {formatRupiah(k.nominalRukem)}
+                                        </td>
+                                        <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-amber-700">
+                                          {formatRupiah(k.nominalRw)}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
-              </Card>
-            );
-          })}
+                  </AccordionContent>
+                </AccordionItem>
+              );
+            })}
+          </Accordion>
 
           <Card className="overflow-hidden">
             <PaginationControls
@@ -882,35 +887,31 @@ export default function AdminSetoranWajibTab({
                 title={
                   modalTarget.pos.status === "ada_susulan"
                     ? `Perbarui Setoran ${modalTarget.pos.tujuan === "rukem" ? "Rukem" : "Kas RW"}`
-                    : `Catat Penyetoran ${modalTarget.pos.tujuan === "rukem" ? "Rukem" : "Kas RW"}`
+                    : modalTarget.isFuture
+                      ? `Setor Lebih Awal ${modalTarget.pos.tujuan === "rukem" ? "Rukem" : "Kas RW"}`
+                      : `Catat Penyetoran ${modalTarget.pos.tujuan === "rukem" ? "Rukem" : "Kas RW"}`
                 }
-                description={`Periode ${formatBulanLengkap(modalTarget.bulan)} • Realisasi terkumpul: ${formatRupiah(modalTarget.pos.realisasiNominal)}`}
+                description={`${formatBulanLengkap(modalTarget.bulan)} • Realisasi: ${formatRupiah(modalTarget.pos.realisasiNominal)}`}
               />
 
               {modalTarget.pos.status === "ada_susulan" && (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2.5 text-xs text-amber-900 space-y-0.5">
-                  <p className="font-bold">
-                    Ada tambahan susulan sebesar{" "}
-                    {formatRupiah(modalTarget.pos.sisaBelumDisetor)}
-                  </p>
-                  <p>
-                    Sebelumnya tercatat disetor{" "}
-                    <strong>
-                      {formatRupiah(modalTarget.pos.nominalDisetor)}
-                    </strong>
-                    . Simpan dengan total terbaru{" "}
-                    <strong>
-                      {formatRupiah(modalTarget.pos.realisasiNominal)}
-                    </strong>{" "}
-                    setelah susulan diserahkan.
-                  </p>
+                <div className="flex flex-col gap-0.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                  <span className="font-bold">
+                    Tambahan susulan: {formatRupiah(modalTarget.pos.sisaBelumDisetor)}
+                  </span>
+                  <span>
+                    Sebelumnya disetor{" "}
+                    <strong>{formatRupiah(modalTarget.pos.nominalDisetor)}</strong>,
+                    total terbaru{" "}
+                    <strong>{formatRupiah(modalTarget.pos.realisasiNominal)}</strong>.
+                  </span>
                 </div>
               )}
 
-              <form onSubmit={handleSubmitModal} className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-600">
+              <form onSubmit={handleSubmitModal} className="flex flex-col gap-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-slate-600">
                       Tanggal Penyetoran
                     </label>
                     <Input
@@ -921,9 +922,9 @@ export default function AdminSetoranWajibTab({
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-600">
-                      Total Nominal Disetor (Rp)
+                  <div className="flex flex-col gap-1">
+                    <label className="text-xs font-bold text-slate-600">
+                      Nominal Disetor (Rp)
                     </label>
                     <Input
                       type="number"
@@ -936,9 +937,9 @@ export default function AdminSetoranWajibTab({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-600">
-                    Nama Penerima / Pengurus (Opsional)
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-slate-600">
+                    Nama Penerima (Opsional)
                   </label>
                   <Input
                     type="text"
@@ -946,22 +947,22 @@ export default function AdminSetoranWajibTab({
                     onChange={(e) => setFormPenerima(e.target.value)}
                     placeholder={
                       modalTarget.pos.tujuan === "rukem"
-                        ? "Contoh: Bpk. H. Sulaiman (Pengurus Rukem)"
+                        ? "Contoh: Bpk. H. Sulaiman"
                         : "Contoh: Ibu Rina (Bendahara RW)"
                     }
                     maxLength={100}
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-xs font-bold text-slate-600">
-                    Catatan / Metode Penyerahan (Opsional)
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-bold text-slate-600">
+                    Catatan (Opsional)
                   </label>
                   <Input
                     type="text"
                     value={formCatatan}
                     onChange={(e) => setFormCatatan(e.target.value)}
-                    placeholder="Contoh: Diserahkan tunai / transfer bank"
+                    placeholder="Contoh: Tunai / transfer bank"
                     maxLength={200}
                   />
                 </div>
@@ -975,7 +976,7 @@ export default function AdminSetoranWajibTab({
                     Batal
                   </Button>
                   <Button type="submit" variant="success" disabled={busy}>
-                    {busy ? "Menyimpan..." : "Simpan Status Setoran"}
+                    {busy ? "Menyimpan..." : "Simpan Setoran"}
                   </Button>
                 </div>
               </form>
