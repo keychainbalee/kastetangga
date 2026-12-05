@@ -1207,9 +1207,6 @@ export default function AdminDashboardClient({
             <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900">
               Dashboard Admin RT 05
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600">
-              Kelola kas masuk/keluar, iuran warga, kepala keluarga, dan akses pengguna.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
@@ -1308,16 +1305,17 @@ export default function AdminDashboardClient({
           <div className="bg-amber-500 text-white rounded-2xl p-3.5 sm:p-5 shadow-xs space-y-1">
             <div className="flex items-center justify-between text-amber-50 gap-1">
               <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider truncate">
-                Akun Terdaftar
+                Kepala Keluarga
               </span>
               <Users className="w-4 h-4 shrink-0" />
             </div>
             <p className="text-base sm:text-xl lg:text-2xl font-black text-white truncate">
-              {usersList.length} Akun
+              {keluargaList.length} KK
             </p>
             <span className="text-[11px] sm:text-xs text-amber-50 block truncate">
-              {usersList.filter((u) => u.role === "admin").length} admin,{" "}
-              {usersList.filter((u) => u.role === "user").length} user
+              {blokOptions.length > 0
+                ? `Tersebar di ${blokOptions.length} blok`
+                : "Total KK terdaftar"}
             </span>
           </div>
         </div>
@@ -1403,6 +1401,21 @@ export default function AdminDashboardClient({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === "keluarga"}
+            onClick={() => setActiveTab("keluarga")}
+            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
+              activeTab === "keluarga"
+                ? "bg-sky-500 text-white shadow-xs"
+                : "bg-white hover:bg-sky-50 text-slate-600 border border-slate-200"
+            }`}
+          >
+            <Home className="w-4 h-4 shrink-0" />
+            Kepala Keluarga ({keluargaList.length})
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === "pengaturan_iuran"}
             onClick={() => setActiveTab("pengaturan_iuran")}
             className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
@@ -1428,21 +1441,6 @@ export default function AdminDashboardClient({
           >
             <CreditCard className="w-4 h-4 shrink-0" />
             Rekening &amp; E-Wallet ({metodePembayaranList.filter((m) => m.aktif).length})
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "keluarga"}
-            onClick={() => setActiveTab("keluarga")}
-            className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors flex items-center gap-1.5 ${
-              activeTab === "keluarga"
-                ? "bg-sky-500 text-white shadow-xs"
-                : "bg-white hover:bg-sky-50 text-slate-600 border border-slate-200"
-            }`}
-          >
-            <Home className="w-4 h-4 shrink-0" />
-            Kepala Keluarga ({keluargaList.length})
           </button>
 
           <button

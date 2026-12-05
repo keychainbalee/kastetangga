@@ -108,7 +108,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json(
         {
-          error: `Username atau kata sandi salah. Sisa percobaan: ${updatedLimit.remainingAttempts} kali.`,
+          error: `Username atau Password salah. Sisa percobaan: ${updatedLimit.remainingAttempts} kali.`,
           remainingAttempts: updatedLimit.remainingAttempts,
         },
         { status: 401, headers: NO_STORE_HEADERS }
