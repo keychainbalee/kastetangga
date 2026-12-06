@@ -17,7 +17,7 @@ export default function GlobalError({
 
   return (
     <html lang="id">
-      <body className="min-h-screen bg-[#ffffff] text-[#454545] flex items-center justify-center px-4 py-12 font-sans antialiased">
+      <body className="min-h-screen bg-[#f5f5f5] text-[#454545] flex items-center justify-center px-4 py-12 font-sans antialiased">
         <div className="w-full max-w-lg rounded-2xl bg-[#efefef] border border-[#a8d9f0] p-6 sm:p-8 text-center space-y-5 shadow-xs">
           <div className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold uppercase tracking-wider">
             Error 500 • Gangguan Aplikasi

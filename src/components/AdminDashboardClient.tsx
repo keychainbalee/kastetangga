@@ -1190,7 +1190,7 @@ export default function AdminDashboardClient({
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-background">
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-6 animate-fade-in">
         <AlertNotification alert={alertState} onClose={clearAlert} />
 

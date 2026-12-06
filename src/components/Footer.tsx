@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 export default function Footer() {
@@ -13,13 +14,18 @@ export default function Footer() {
     <footer className="bg-sky-50/80 text-slate-600 py-10 mt-auto border-t border-sky-100">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-3 gap-8 text-sm">
         <div>
-          <h3 className="inline-flex items-baseline gap-1.5 mb-2">
-            <span className="font-brand font-bold text-sky-950 text-xl tracking-tight">
+          <h3 className="inline-flex items-center gap-2 mb-2">
+            <span className="font-brand font-bold text-sky-950 text-xl tracking-tight leading-none">
               PancaGuyub
             </span>
-            <span className="font-freestyle text-xl text-sky-500 -rotate-3 inline-block leading-none tracking-wide">
-              05
-            </span>
+            <Image
+              src="/logobiru.svg"
+              alt=""
+              width={36}
+              height={36}
+              unoptimized
+              className="h-8 w-8 shrink-0 object-contain"
+            />
           </h3>
           <p className="text-slate-600 leading-relaxed">
             Portal transparansi keuangan dan informasi iuran warga perumahan permata nusa indah RT 05/ RW 17 kelurahan muktiwari kec, cibitung. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
