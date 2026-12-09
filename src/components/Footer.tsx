@@ -22,7 +22,7 @@ export default function Footer() {
             </span>
           </h3>
           <p className="text-slate-600 leading-relaxed">
-            Portal transparansi keuangan dan informasi iuran warga perumahan permata nusa indah RT 05/ RW 17 kelurahan muktiwari kec, cibitung. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
+            Portal transparansi keuangan dan informasi iuran warga perumahan permata nusa indah RT 05/ RW 17 Kelurahan Muktiwari Kec, Cibitung. Bersama mewujudkan lingkungan yang guyub, aman, dan amanah.
           </p>
         </div>
         <div>
@@ -36,7 +36,7 @@ export default function Footer() {
         <div>
           <h4 className="text-sky-950 font-semibold mb-2">Sekretariat</h4>
           <p className="text-slate-600 leading-relaxed">
-            Balai Warga RT 05 / RW 17 kelurahan muktiwari <br />
+            Balai Warga RT 05 / RW 17 Kelurahan Muktiwari <br />
             Kecamatan Cibitung
           </p>
         </div>

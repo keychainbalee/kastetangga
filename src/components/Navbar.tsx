@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -67,17 +68,23 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 bg-sky-500 text-white shadow-sm border-b border-sky-400">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-        {/* Wordmark Pancaguyub 05 */}
+        {/* Logo & Wordmark PancaGuyub */}
         <Link
           href="/"
-          aria-label="Pancaguyub 05 - Beranda"
-          className="inline-flex items-baseline gap-1.5 select-none transition-opacity duration-200 hover:opacity-90"
+          aria-label="PancaGuyub 05 - Beranda"
+          className="inline-flex items-center gap-2 select-none transition-opacity duration-200 hover:opacity-90"
         >
+          <Image
+            src="/logoputihbgn.svg"
+            alt=""
+            width={40}
+            height={40}
+            unoptimized
+            priority
+            className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 object-contain"
+          />
           <span className="font-brand font-bold text-[22px] sm:text-2xl leading-none tracking-tight text-white">
             PancaGuyub
-          </span>
-          <span className="font-freestyle text-[22px] sm:text-[26px] leading-none text-sky-200 -rotate-3 inline-block tracking-wide">
-            05
           </span>
         </Link>
 
