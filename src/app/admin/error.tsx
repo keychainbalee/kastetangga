@@ -21,7 +21,7 @@ export default function AdminError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-white flex items-center justify-center px-4 py-12 animate-fade-in">
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 py-12 animate-fade-in">
       <Card className="w-full max-w-lg border-red-200 p-6 sm:p-8 shadow-sm text-center space-y-5">
         <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto">
           <AlertTriangle className="w-7 h-7" />

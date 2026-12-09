@@ -69,6 +69,7 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 bg-sky-500 text-white shadow-sm border-b border-sky-400">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
         {/* Logo & Wordmark PancaGuyub */}
+        {/* Logo & Wordmark PancaGuyub */}
         <Link
           href="/"
           aria-label="PancaGuyub 05 - Beranda"

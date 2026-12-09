@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Lock, LogOut, ShieldCheck, UserCheck } from "lucide-react";
+import { Eye, EyeOff, Lock, LogOut, UserCheck } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -115,8 +116,16 @@ export default function LoginClient({
     <div className="max-w-md mx-auto px-4 py-10 sm:py-16 animate-fade-in">
       <Card className="bg-[#F8FAFC] border-sky-200 p-6 sm:p-8 shadow-md space-y-6">
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-6 h-6" />
+          <div className="size-14 rounded-2xl bg-sky-500 flex items-center justify-center mx-auto shadow-xs p-2">
+            <Image
+              src="/logoputih.svg"
+              alt="Logo Pancaguyub"
+              width={40}
+              height={40}
+              unoptimized
+              priority
+              className="size-full object-contain"
+            />
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900">
             Login Pancaguyub
