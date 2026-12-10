@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Lock, LogOut, UserCheck } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
@@ -11,28 +12,123 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
+type TurnstileWidgetId = string;
+
+interface TurnstileRenderOptions {
+  sitekey: string;
+  action: string;
+  theme?: "light" | "dark" | "auto";
+  size?: "normal" | "flexible" | "compact";
+  callback: (token: string) => void;
+  "expired-callback"?: () => void;
+  "error-callback"?: () => void;
+}
+
+interface TurnstileApi {
+  render: (
+    container: HTMLElement,
+    options: TurnstileRenderOptions
+  ) => TurnstileWidgetId;
+  reset: (widgetId: TurnstileWidgetId) => void;
+  remove?: (widgetId: TurnstileWidgetId) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const TURNSTILE_SITE_KEY = (
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""
+).trim();
+
 export default function LoginClient({
   currentUser,
 }: {
   currentUser: SessionUser | null;
 }) {
   const router = useRouter();
+  const turnstileContainerRef = useRef<HTMLDivElement>(null);
+  const loginWidgetIdRef = useRef<TurnstileWidgetId | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileError, setTurnstileError] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const isNonAdminUser = Boolean(currentUser && currentUser.role !== "admin");
+
+  const renderTurnstile = useCallback(() => {
+    if (
+      !TURNSTILE_SITE_KEY ||
+      !turnstileContainerRef.current ||
+      loginWidgetIdRef.current !== null ||
+      !window.turnstile
+    ) {
+      return;
+    }
+
+    loginWidgetIdRef.current = window.turnstile.render(
+      turnstileContainerRef.current,
+      {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "login",
+        theme: "light",
+        size: "flexible",
+        callback: (token: string) => {
+          setTurnstileToken(token);
+          setTurnstileError(false);
+        },
+        "expired-callback": () => {
+          setTurnstileToken("");
+        },
+        "error-callback": () => {
+          setTurnstileToken("");
+          setTurnstileError(true);
+        },
+      }
+    );
+  }, []);
+
+  useEffect(() => {
+    if (isNonAdminUser) {
+      return;
+    }
+
+    renderTurnstile();
+
+    return () => {
+      if (loginWidgetIdRef.current !== null) {
+        window.turnstile?.remove?.(loginWidgetIdRef.current);
+        loginWidgetIdRef.current = null;
+      }
+      setTurnstileToken("");
+    };
+  }, [isNonAdminUser, renderTurnstile]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!turnstileToken) {
+      setError("Silakan selesaikan verifikasi keamanan terlebih dahulu.");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          username,
+          password,
+          "cf-turnstile-response": turnstileToken,
+        }),
       });
 
       const data = (await res.json()) as {
@@ -52,6 +148,11 @@ export default function LoginClient({
     } catch {
       setError("Gagal menghubungi server. Coba beberapa saat lagi.");
       setLoading(false);
+    } finally {
+      if (loginWidgetIdRef.current !== null && window.turnstile) {
+        window.turnstile.reset(loginWidgetIdRef.current);
+      }
+      setTurnstileToken("");
     }
   };
 
@@ -114,6 +215,14 @@ export default function LoginClient({
 
   return (
     <div className="max-w-md mx-auto px-4 py-10 sm:py-16 animate-fade-in">
+      {TURNSTILE_SITE_KEY && (
+        <Script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+          strategy="afterInteractive"
+          onReady={renderTurnstile}
+        />
+      )}
+
       <Card className="bg-[#F8FAFC] border-sky-200 p-6 sm:p-8 shadow-md space-y-6">
         <div className="text-center space-y-2">
           <div className="size-14 rounded-2xl bg-sky-500 flex items-center justify-center mx-auto shadow-xs p-2">
@@ -193,7 +302,37 @@ export default function LoginClient({
             </div>
           </div>
 
-          <Button type="submit" disabled={loading} className="w-full py-2.5">
+          {/* Cloudflare Turnstile Widget */}
+          <div className="space-y-1.5">
+            {TURNSTILE_SITE_KEY ? (
+              <>
+                <div
+                  ref={turnstileContainerRef}
+                  className="min-h-[65px] w-full"
+                />
+                {turnstileError && (
+                  <p className="text-xs text-red-600">
+                    Widget verifikasi gagal dimuat. Muat ulang halaman lalu coba
+                    lagi.
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                Variabel{" "}
+                <code className="font-mono font-semibold">
+                  NEXT_PUBLIC_TURNSTILE_SITE_KEY
+                </code>{" "}
+                belum diatur.
+              </div>
+            )}
+          </div>
+
+          <Button
+            type="submit"
+            disabled={loading || !TURNSTILE_SITE_KEY || !turnstileToken}
+            className="w-full py-2.5"
+          >
             <Lock className="w-4 h-4" />
             {loading ? "Memverifikasi..." : "Masuk"}
           </Button>

@@ -15,6 +15,77 @@ import {
 import { parseJsonObject, validateLoginInput } from "@/lib/validators";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+const TURNSTILE_VERIFY_URL =
+  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const EXPECTED_TURNSTILE_ACTION = "login";
+
+interface TurnstileVerifyResponse {
+  success?: boolean;
+  action?: string;
+  hostname?: string;
+  "error-codes"?: string[];
+}
+
+function getExpectedTurnstileHostnames(): Set<string> {
+  return new Set(
+    (process.env.TURNSTILE_HOSTNAMES ?? "")
+      .split(",")
+      .map((hostname) => hostname.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+async function verifyTurnstileToken(
+  token: unknown,
+  clientIp: string
+): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET?.trim() ?? "";
+  const expectedHostnames = getExpectedTurnstileHostnames();
+
+  if (
+    !secret ||
+    expectedHostnames.size === 0 ||
+    typeof token !== "string" ||
+    token.length === 0 ||
+    token.length > 2048
+  ) {
+    return false;
+  }
+
+  const body = new URLSearchParams({
+    secret,
+    response: token,
+    ...(clientIp && clientIp !== "unknown" ? { remoteip: clientIp } : {}),
+  });
+
+  try {
+    const response = await fetch(TURNSTILE_VERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10_000),
+      body,
+    });
+
+    if (!response.ok) {
+      return false;
+    }
+
+    const result = (await response.json()) as TurnstileVerifyResponse;
+    const returnedHostname =
+      typeof result.hostname === "string"
+        ? result.hostname.trim().toLowerCase()
+        : "";
+
+    return (
+      result.success === true &&
+      result.action === EXPECTED_TURNSTILE_ACTION &&
+      expectedHostnames.has(returnedHostname)
+    );
+  } catch {
+    // Gagal menghubungi Turnstile, timeout, atau respons tidak valid: fail-closed
+    return false;
+  }
+}
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
@@ -43,6 +114,20 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: parsedBody.error },
         { status: parsedBody.status, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const isTurnstileValid = await verifyTurnstileToken(
+      parsedBody.data["cf-turnstile-response"],
+      clientIp
+    );
+    if (!isTurnstileValid) {
+      return NextResponse.json(
+        {
+          error:
+            "Verifikasi keamanan gagal atau kedaluwarsa. Silakan selesaikan verifikasi lalu coba lagi.",
+        },
+        { status: 403, headers: NO_STORE_HEADERS }
       );
     }
 
