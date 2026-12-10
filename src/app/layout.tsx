@@ -4,7 +4,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Fraunces, Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
-import logoIcon from "./logoputihbgn.png";
+import logoIcon from "./icon.png";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const fraunces = Fraunces({
