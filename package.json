@@ -9,7 +9,9 @@
     "lint": "eslint",
     "db:seed": "tsx src/db/seed.ts",
     "db:seed:reset": "tsx src/db/seed.ts --reset",
-    "db:sync-admin": "tsx src/db/seed.ts --sync-admin"
+    "db:sync-admin": "tsx src/db/seed.ts --sync-admin",
+    "db:clear": "tsx src/db/reset-data.ts",
+    "db:clear:all": "tsx src/db/reset-data.ts --all"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

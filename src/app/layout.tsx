@@ -4,7 +4,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { Fraunces, Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
-import logoIcon from "./icon.png";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 const fraunces = Fraunces({
@@ -18,22 +17,6 @@ export const metadata: Metadata = {
   title: "PancaGuyub - Sistem Transparansi Kas RT 05",
   description:
     "Pancaguyub — Portal transparansi kas dan informasi lingkungan RT 05 / RW 17",
-  icons: {
-    icon: [
-      {
-        url: logoIcon.src,
-        type: "image/png",
-        sizes: `${logoIcon.width}x${logoIcon.height}`,
-      },
-    ],
-    apple: [
-      {
-        url: logoIcon.src,
-        type: "image/png",
-        sizes: `${logoIcon.width}x${logoIcon.height}`,
-      },
-    ],
-  },
 };
 
 export default function RootLayout({
