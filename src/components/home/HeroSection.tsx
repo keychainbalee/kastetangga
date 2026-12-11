@@ -10,8 +10,8 @@ export default function HeroSection() {
         </h1>
 
         <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
-          Portal informasi warga RT 05 / RW 17  Perumahan Permata Nusa Indah untuk memantau transparansi kas
-          RT, dokumentasi kegiatan lingkungan, dan sarana bersama.
+          Portal informasi warga RT 05 / RW 17 Perumahan Permata Nusa Indah untuk memantau transparansi kas
+          RT, dokumentasi galeri, serta agenda kegiatan rutin warga.
         </p>
 
         <div className="pt-1 flex flex-col sm:flex-row justify-center items-center gap-3 w-full max-w-xs sm:max-w-none mx-auto">

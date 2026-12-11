@@ -76,7 +76,7 @@ export default function Navbar() {
           className="inline-flex items-center gap-2 select-none transition-opacity duration-200 hover:opacity-90"
         >
           <Image
-            src="/logoputihbgn.svg"
+            src="/logoputih.svg"
             alt=""
             width={40}
             height={40}
