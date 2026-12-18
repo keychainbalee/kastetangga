@@ -123,7 +123,7 @@ export default function AdminIuranTab({
 
   const blokOptions = useMemo(() => {
     return Array.from(new Set(keluargaList.map((k) => k.blok))).sort((a, b) =>
-      a.localeCompare(b, "id")
+      a.localeCompare(b, "id", { numeric: true })
     );
   }, [keluargaList]);
 
@@ -250,13 +250,13 @@ export default function AdminIuranTab({
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                placeholder="Cari nama KK, rumah, atau blok..."
+                placeholder="Cari nama KK, rumah, atau gang..."
                 className="pl-9"
               />
             </div>
 
             <Select
-              aria-label="Filter blok tunggakan"
+              aria-label="Filter gang tunggakan"
               value={filterBlok}
               onChange={(e) => {
                 setFilterBlok(e.target.value);
@@ -264,7 +264,7 @@ export default function AdminIuranTab({
               }}
               className="w-full sm:w-auto sm:min-w-36 font-semibold text-slate-700 text-xs sm:text-sm"
             >
-              <option value="semua">Semua Blok</option>
+              <option value="semua">Semua Gang</option>
               {blokOptions.map((blok) => (
                 <option key={blok} value={blok}>
                   {blok}

@@ -340,7 +340,7 @@ export default function KasTableDetail({ transaksi }: { transaksi: TransaksiItem
             </div>
             <Input
               type="text"
-              placeholder="Contoh: Sampah, Iuran, Blok A..."
+              placeholder="Contoh: Sampah, Iuran, Ciliwung 1..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

@@ -24,7 +24,7 @@ interface GaleriItem {
 const GALERI_KEGIATAN: GaleriItem[] = [
   {
     id: 1,
-    caption: "Bersih-bersih rumput & saluran pinggir jalan blok",
+    caption: "Bersih-bersih rumput & saluran pinggir jalan gang",
     kategori: "Gotong Royong",
     gambar: "/warga/gotongroyong1.webp",
   },

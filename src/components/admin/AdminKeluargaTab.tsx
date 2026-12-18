@@ -70,13 +70,13 @@ export default function AdminKeluargaTab({
                 setSearchKk(e.target.value);
                 setCurrentPage(1);
               }}
-              placeholder="Cari nama KK, rumah, atau blok..."
+              placeholder="Cari nama KK, rumah, atau gang..."
               className="pl-9"
             />
           </div>
 
           <Select
-            aria-label="Filter blok rumah"
+            aria-label="Filter gang rumah"
             value={filterBlok}
             onChange={(e) => {
               setFilterBlok(e.target.value);
@@ -84,7 +84,7 @@ export default function AdminKeluargaTab({
             }}
             className="w-full sm:w-auto sm:min-w-36 font-semibold text-slate-700 text-xs sm:text-sm"
           >
-            <option value="semua">Semua Blok</option>
+            <option value="semua">Semua Gang</option>
             {blokOptions.map((blok) => (
               <option key={blok} value={blok}>
                 {blok}
@@ -177,7 +177,7 @@ export default function AdminKeluargaTab({
                 <tr className="bg-sky-50/70 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
                   <th className="py-3 px-4 font-bold">Nama Kepala Keluarga</th>
                   <th className="py-3 px-4 font-bold">Nama / No. Rumah</th>
-                  <th className="py-3 px-4 font-bold">Blok</th>
+                  <th className="py-3 px-4 font-bold">Gang</th>
                   <th className="py-3 px-4 font-bold">Mulai Iuran</th>
                   <th className="py-3 px-4 font-bold text-right">Aksi</th>
                 </tr>

@@ -157,9 +157,16 @@ async function buildIuranMatriksWorkbook(tahun: string, blokParam: string) {
   ]);
 
   const filterBlok = blokParam && blokParam !== "semua" ? blokParam : null;
-  const filteredKeluarga = filterBlok
-    ? keluargaRows.filter((k) => k.blok === filterBlok)
-    : keluargaRows;
+  const filteredKeluarga = (
+    filterBlok
+      ? keluargaRows.filter((k) => k.blok === filterBlok)
+      : [...keluargaRows]
+  ).sort(
+    (a, b) =>
+      a.blok.localeCompare(b.blok, "id", { numeric: true }) ||
+      a.namaRumah.localeCompare(b.namaRumah, "id", { numeric: true }) ||
+      a.namaKepalaKeluarga.localeCompare(b.namaKepalaKeluarga, "id")
+  );
 
   const paidByKk = new Map<number, Set<string>>();
   for (const row of pembayaranRows) {
@@ -196,16 +203,16 @@ async function buildIuranMatriksWorkbook(tahun: string, blokParam: string) {
 
   sheet.mergeCells("A2:O2");
   const subtitleCell = sheet.getCell("A2");
-  subtitleCell.value = `${filterBlok ? `Filter: ${filterBlok}` : "Seluruh Blok"} • Status Lunas (✓) / Belum Bayar (-) • Dicetak pada ${getTanggalCetakIndo()}`;
+  subtitleCell.value = `${filterBlok ? `Filter: ${filterBlok}` : "Seluruh Gang"} • Status Lunas (✓) / Belum Bayar (-) • Dicetak pada ${getTanggalCetakIndo()}`;
   subtitleCell.font = { italic: true, size: 9.5, color: { argb: "FF454545" } };
   subtitleCell.alignment = { horizontal: "center", vertical: "middle" };
   sheet.getRow(2).height = 18;
 
   sheet.getRow(3).height = 8;
 
-  // Header persis: No | Nama | Alamat / Blok | Jan .. Des
+  // Header persis: No | Nama | Alamat / Gang | Jan .. Des
   const headerRow = sheet.getRow(4);
-  headerRow.values = ["No", "Nama", "Alamat / Blok", ...BULAN_SINGKAT];
+  headerRow.values = ["No", "Nama", "Alamat / Gang", ...BULAN_SINGKAT];
   styleHeaderRow(headerRow, 15);
 
   // Isi Data Kepala Keluarga
@@ -684,7 +691,7 @@ export async function GET(request: Request) {
       }
       if (blok.length > 50 || hasUnsafeControlChars(blok)) {
         return NextResponse.json(
-          { error: "Parameter filter blok tidak valid." },
+          { error: "Parameter filter gang tidak valid." },
           { status: 400 }
         );
       }

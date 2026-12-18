@@ -181,7 +181,7 @@ export default function AdminDashboardClient({
   const [editingKk, setEditingKk] = useState<AdminKeluargaRow | null>(null);
   const [kkNama, setKkNama] = useState("");
   const [kkRumah, setKkRumah] = useState("");
-  const [kkBlok, setKkBlok] = useState("Blok A");
+  const [kkBlok, setKkBlok] = useState("Ciliwung 1");
   const [kkMulaiBulan, setKkMulaiBulan] = useState(
     pengaturanIuran.mulaiPeriodeBulan
   );
@@ -237,12 +237,15 @@ export default function AdminDashboardClient({
   const blokSuggestions = useMemo(() => {
     return Array.from(
       new Set([
-        "Blok A",
-        "Blok B",
-        "Blok C",
-        "Blok D",
-        "Blok E",
-        "Blok F",
+        "Ciliwung 1",
+        "Ciliwung 2",
+        "Ciliwung 3",
+        "Ciliwung 4",
+        "Ciliwung 5",
+        "Ciliwung 6",
+        "Ciliwung 7",
+        "Ciliwung 8",
+        "Ciliwung 9",
         ...blokOptions,
       ])
     ).sort((a, b) => a.localeCompare(b, "id", { numeric: true }));
@@ -921,7 +924,7 @@ export default function AdminDashboardClient({
     setEditingKk(null);
     setKkNama("");
     setKkRumah("");
-    setKkBlok("Blok A");
+    setKkBlok("Ciliwung 1");
     setKkMulaiBulan(pengaturanIuran.mulaiPeriodeBulan);
     clearAlert();
     setIsKkModalOpen(true);
@@ -1314,7 +1317,7 @@ export default function AdminDashboardClient({
             </p>
             <span className="text-[11px] sm:text-xs text-amber-50 block truncate">
               {blokOptions.length > 0
-                ? `Tersebar di ${blokOptions.length} blok`
+                ? `Tersebar di ${blokOptions.length} gang`
                 : "Total KK terdaftar"}
             </span>
           </div>
@@ -1767,7 +1770,7 @@ export default function AdminDashboardClient({
                   type="text"
                   value={txUraian}
                   onChange={(e) => setTxUraian(e.target.value)}
-                  placeholder="Contoh: Iuran Warga Blok A (15 KK)"
+                  placeholder="Contoh: Iuran Warga Gang Ciliwung 1 (15 KK)"
                   required
                 />
               </div>
@@ -1907,13 +1910,13 @@ export default function AdminDashboardClient({
 
               <div className="space-y-1">
                 <label className="block text-xs font-bold text-slate-600">
-                  Blok Rumah
+                  Gang
                 </label>
                 <BlokComboboxInput
                   value={kkBlok}
                   onChange={setKkBlok}
                   options={blokSuggestions}
-                  placeholder="Pilih atau ketik blok (Contoh: Blok A)"
+                  placeholder="Pilih atau ketik gang (Contoh: Ciliwung 1)"
                   required
                 />
               </div>

@@ -443,7 +443,7 @@ export function validateKepalaKeluargaInput(body: Record<string, unknown>): {
     return { error: "Nama / nomor rumah harus 1-60 karakter valid." };
   }
   if (blok.length < 1 || blok.length > 30 || hasUnsafeControlChars(blok)) {
-    return { error: "Blok rumah harus 1-30 karakter valid." };
+    return { error: "Gang rumah harus 1-30 karakter valid." };
   }
 
   let mulaiIuranBulan: string | undefined;

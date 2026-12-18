@@ -10,7 +10,7 @@ export default function BlokComboboxInput({
   value,
   onChange,
   options,
-  placeholder = "Contoh: Blok A",
+  placeholder = "Contoh: Ciliwung 1",
   required = false,
   disabled = false,
 }: {
@@ -105,7 +105,7 @@ export default function BlokComboboxInput({
 
         <button
           type="button"
-          aria-label="Tampilkan daftar blok"
+          aria-label="Tampilkan daftar gang"
           aria-expanded={open}
           disabled={disabled}
           onMouseDown={(e) => e.preventDefault()}
@@ -177,7 +177,7 @@ export default function BlokComboboxInput({
 
               {visibleOptions.length === 0 && !value.trim() && (
                 <p className="px-2.5 py-2 text-xs text-slate-400">
-                  Belum ada daftar blok.
+                  Belum ada daftar gang.
                 </p>
               )}
             </div>

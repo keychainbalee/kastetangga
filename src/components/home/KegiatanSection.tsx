@@ -4,9 +4,9 @@ export default function KegiatanSection() {
   const kegiatanWarga = [
     {
       nama: "Kerja Bakti & Gotong Royong",
-      jadwal: "Rutin Bulanan • Blok C1–C9",
+      jadwal: "Rutin Bulanan • Gang Ciliwung 1–9",
       deskripsi:
-        "Bersih-bersih jalan lingkungan, pemangkasan rumput, dan perawatan saluran air bersama warga di tiap blok.",
+        "Bersih-bersih jalan lingkungan, pemangkasan rumput, dan perawatan saluran air bersama warga di tiap gang.",
       Icon: Users,
     },
     {

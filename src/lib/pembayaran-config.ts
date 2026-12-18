@@ -136,7 +136,7 @@ export function buildKonfirmasiWaUrl(
     "",
     "Saya ingin mengonfirmasi pembayaran iuran kas RT 05 / RW 17:",
     "- Nama KK: [Isi Nama]",
-    "- Blok / No. Rumah: [Isi Blok & No. Rumah]",
+    "- Gang / No. Rumah: [Isi Gang & No. Rumah]",
     "- Periode Bulan: [Isi Bulan]",
     `- Tujuan Bayar: ${tujuanText}`,
     "- Nominal: [Isi Nominal]",

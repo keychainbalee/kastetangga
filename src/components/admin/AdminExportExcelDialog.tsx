@@ -220,13 +220,13 @@ export default function AdminExportExcelDialog({
 
                 <div className="space-y-1">
                   <label className="block text-xs font-bold text-slate-600">
-                    Filter Blok (Opsional)
+                    Filter Gang (Opsional)
                   </label>
                   <Select
                     value={matriksBlok}
                     onChange={(e) => setMatriksBlok(e.target.value)}
                   >
-                    <option value="semua">Semua Blok</option>
+                    <option value="semua">Semua Gang</option>
                     {blokOptions.map((blok) => (
                       <option key={blok} value={blok}>
                         {blok}
@@ -240,7 +240,7 @@ export default function AdminExportExcelDialog({
                 <strong className="text-slate-800 block mb-0.5">
                   Format Kolom Excel:
                 </strong>
-                No | Nama | Alamat / Blok | Jan | Feb | Mar | … | Des (✓ lunas / - belum)
+                No | Nama | Alamat / Gang | Jan | Feb | Mar | … | Des (✓ lunas / - belum)
               </div>
             </div>
           ) : (

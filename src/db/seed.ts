@@ -332,56 +332,56 @@ async function main() {
     if (keluargaRows.length > 0) {
       console.log("Tabel kepala_keluarga sudah berisi data. Seeding kepala_keluarga dilewati.");
     } else {
-      console.log("Mengisi 8 data awal kepala keluarga lintas Blok A - D...");
+      console.log("Mengisi 8 data awal kepala keluarga lintas Gang Ciliwung 1 - 4...");
       keluargaRows = await db
         .insert(kepalaKeluarga)
         .values([
           {
             namaKepalaKeluarga: "Bpk. Bambang Sutrisno",
             namaRumah: "Rumah No. 01",
-            blok: "Blok A",
+            blok: "Ciliwung 1",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Bpk. Rahmat Hidayat",
             namaRumah: "Rumah No. 05",
-            blok: "Blok A",
+            blok: "Ciliwung 1",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Bpk. Agus Salim",
             namaRumah: "Rumah No. 09",
-            blok: "Blok A",
+            blok: "Ciliwung 1",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Ibu Siti Aminah",
             namaRumah: "Rumah No. 02",
-            blok: "Blok B",
+            blok: "Ciliwung 2",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Bpk. Hendra Wijaya",
             namaRumah: "Rumah No. 06",
-            blok: "Blok B",
+            blok: "Ciliwung 2",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Bpk. Joko Susilo",
             namaRumah: "Rumah No. 08",
-            blok: "Blok C",
+            blok: "Ciliwung 3",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Ibu Ratna Dewi",
             namaRumah: "Rumah No. 11",
-            blok: "Blok C",
+            blok: "Ciliwung 3",
             mulaiIuranBulan: prev2Ym,
           },
           {
             namaKepalaKeluarga: "Bpk. Dedi Kurniawan",
             namaRumah: "Rumah No. 12",
-            blok: "Blok D",
+            blok: "Ciliwung 4",
             mulaiIuranBulan: prev2Ym,
           },
         ])
