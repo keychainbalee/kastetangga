@@ -34,7 +34,7 @@ const ALERT_STYLES: Record<
     barClass: "bg-amber-500 text-white",
     iconClass: "text-white",
     Icon: Info,
-  },
+  },  
   delete: {
     barClass: "bg-red-600 text-white",
     iconClass: "text-white",
