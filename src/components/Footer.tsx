@@ -34,7 +34,7 @@ export default function Footer() {
         <div>
           <h4 className="text-sky-950 font-semibold mb-2">Kontak Darurat RT</h4>
           <ul className="space-y-1.5 text-slate-600">
-            <li>Dede Wahyu Barokah: <span className="font-medium text-slate-700">0857-1430-0847</span></li>
+            <li>Dede (Sektretaris): <span className="font-medium text-slate-700">0857-1430-0847</span></li>
             <li>Satpam: <span className="font-medium text-slate-700">0857-1542-6260</span></li>
             <li>Ambulans: <span className="font-medium text-slate-700">0812-8346-9853</span></li>
           </ul>
