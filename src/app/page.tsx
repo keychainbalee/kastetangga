@@ -1,6 +1,7 @@
 import HeroSection from "@/components/home/HeroSection";
 import GaleriSection from "@/components/home/GaleriSection";
 import KegiatanSection from "@/components/home/KegiatanSection";
+import InventarisSection from "@/components/home/InventarisSection";
 import TataTertibSection from "@/components/home/TataTertibSection";
 
 export default function HomePage() {
@@ -9,6 +10,7 @@ export default function HomePage() {
       <HeroSection />
       <GaleriSection />
       <KegiatanSection />
+      <InventarisSection />
       <TataTertibSection />
     </div>
   );
